@@ -1,0 +1,10 @@
+# 运行数据与钥匙，绝不入库
+data.json
+data.json.tmp
+files/
+*-token.txt
+setup-code.txt
+poll-state.json
+*.txt
+.env
+node_modules/
