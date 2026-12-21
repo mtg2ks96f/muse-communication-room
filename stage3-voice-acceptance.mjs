@@ -44,7 +44,7 @@ async function api(path, opts = {}) {
 try {
   for (let i = 0; i < 50; i++) { try { if ((await api('/api/health')).code === 200) break; } catch {} await wait(200); }
   const boot = await api('/api/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: '长明', setupCode: 'accept-setup' }) });
+    body: JSON.stringify({ name: '管理员', setupCode: 'accept-setup' }) });
   const tok2 = boot.json.token;
   const rooms = await api('/api/rooms', { headers: { Authorization: 'Bearer ' + tok2 } });
   const roomId = (rooms.json.rooms || [])[0]?.id;

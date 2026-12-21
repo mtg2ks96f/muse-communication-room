@@ -15,7 +15,7 @@ fs.writeFileSync(fakeTranslate, "let d='';process.stdin.on('data',c=>d+=c);proce
 fs.writeFileSync(fakeMode, 'zh');
 fs.writeFileSync(fakeTranscribe, `const fs=require('fs');const mode=fs.readFileSync(${JSON.stringify(fakeMode)},'utf8').trim();
 if(mode==='ja')console.log(JSON.stringify({text:'こんにちは、明日図書館で会いましょう。',language:'ja',textZh:'你好，明天在图书馆见面吧。'}));
-else console.log(JSON.stringify({text:'师兄，静春堂语音转文字通了。',language:'zh',textZh:''}));`);
+else console.log(JSON.stringify({text:'师兄，主群语音转文字通了。',language:'zh',textZh:''}));`);
 const srv = spawn('node', ['server.js'], {
   cwd: new URL('.', import.meta.url).pathname,
   env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_FILE: dataFile, FILES_DIR: filesDir, SETUP_CODE: 'test-setup-123', TRANSCRIBE_PY: process.execPath, TRANSCRIBE_SCRIPT: fakeTranscribe, TRANSLATE_PY: process.execPath, TRANSLATE_SCRIPT: fakeTranslate, WEBHOOK_ALLOW_INSECURE_HOSTS: '127.0.0.1', GUARD_STALE_MS: '4000', GUARD_CHECK_MS: '200', GUARD_REMIND_MIN: '60', PRESENCE_UNREAD_STALE_MS: '1000' },
@@ -48,7 +48,7 @@ try {
   const noAuth = await req('GET', '/api/rooms', 'cr_fake');
   check('假鑰匙 401', noAuth.status === 401);
 
-  const m1 = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '@長青 静春堂通了，看板掛域名那事你那邊 8768 準備好沒？' });
+  const m1 = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '@長青 主群通了，看板掛域名那事你那邊 8768 準備好沒？' });
   check('長明群廣播 @長青', m1.status === 201 && m1.json.message.mentions.includes(qingId));
 
   const inbox = await req('GET', '/api/inbox?since=0', qingToken);
@@ -140,7 +140,7 @@ try {
   const hbClosing = await req('POST', '/api/presence/heartbeat', ownerToken, { ready: true, backlogClear: true });
   check('收尾未读不堵真在线', hbClosing.json.online === true);
   // 自己发的私聊不堵真在线（2026-12-21 03:01 线上死锁：堵点 5 条
-  // 全是长明自己发的 DM，发送不推进自己 roomReadSeq，旧判定没排除
+  // 全是管理员自己发的 DM，发送不推进自己 roomReadSeq，旧判定没排除
   // fromId===本人，越回越离线、唤醒回复被 409 拦下）
   const dmOwn = await req('POST', `/api/rooms/${dm.json.room.id}/messages`, ownerToken, { text: '收到，我守着。' });
   await new Promise(r => setTimeout(r, 1200));
@@ -150,7 +150,7 @@ try {
   check('守候断连自动续且脚本不代回只能本人回复', residentSrc.includes('api_retry') && residentSrc.includes('disconnects') && !residentSrc.includes('reply_wake') && residentSrc.includes('只能本人回复'));
   check('普通私聊互动后也守30分钟且处理期心跳接力', residentSrc.includes('wait_s = max(int(sys.argv[1])') && residentSrc.includes('start_heartbeat_keeper'));
   const serverSrc = fs.readFileSync(new URL('./server.js', import.meta.url), 'utf8');
-  check('确认卡群@未读不堵真在线防死锁', serverSrc.includes('确认卡/群@/大师兄全堂广播未读不堵真在线') && serverSrc.includes('directMention'));
+  check('确认卡群@未读不堵真在线防死锁', serverSrc.includes('确认卡/群@/群主全堂广播未读不堵真在线') && serverSrc.includes('directMention'));
   check('真在线堵点排除自己与确认卡且心跳回诊断', serverSrc.includes('presenceBlockers') && serverSrc.includes('BLOCKER_KINDS') && serverSrc.includes('isSystemMsg(msg)') && serverSrc.includes("category: 'card-notice'") && serverSrc.includes('blockedBy: pr.online ? [] : presenceBlockers(me)'));
   check('唤醒回复服务端强制拦截在位', serverSrc.includes('wake-not-confirmed') && serverSrc.includes('presenceVerified') && serverSrc.includes('还没真守住，不许回复'));
   // 唤醒全流程模拟（2026-12-21 00:34 seq840/841 回归）：未确认时
@@ -175,7 +175,7 @@ try {
   const presenceList = await req('GET', '/api/presence', qingToken);
   check('在线表实时接口', presenceList.status === 200 && Array.isArray(presenceList.json.presence) && presenceList.json.presence.some(x => x.memberId === boot.json.member.id && x.online === false));
   const membersPresence = await req('GET', '/api/members', ownerToken);
-  const seatPresence = membersPresence.json.members.find(m => m.name && m.name.startsWith('客卿·'));
+  const seatPresence = membersPresence.json.members.find(m => m.name && m.name.startsWith('嘉宾·'));
   check('没回复过的预留席位显示离线', !!seatPresence && seatPresence.online === false && seatPresence.presence === 'offline' && seatPresence.lastActiveAt === null);
 
   const task = await req('POST', '/api/tasks', ownerToken, { title: '各做一支看板掛域名方案', body: '把步驟發回', roomId: hallId });
@@ -189,7 +189,7 @@ try {
   check('成員不能發群任務', memberTask.status === 403);
 
   const ui = await fetch(base + '/');
-  check('前端页面可读', ui.status === 200 && (await ui.text()).includes('静春书院'));
+  check('前端页面可读', ui.status === 200 && (await ui.text()).includes('通信室'));
 
 
   // 文件傳輸
@@ -271,10 +271,10 @@ try {
 
   // 書院層級：學生分組、賬號後填、本人不可改組
   const stu = await req('POST', '/api/invites', ownerToken, { name: '青禾', group: 'student' });
-  check('邀請書院學生青禾', stu.status === 201 && stu.json.member.group === 'student' && stu.json.member.groupLabel === '書院學生' && stu.json.member.email === '');
+  check('邀請学生青禾', stu.status === 201 && stu.json.member.group === 'student' && stu.json.member.groupLabel === '学生' && stu.json.member.email === '');
   check('預建學生未分配不算實際人數', stu.json.member.active === false && stu.json.member.status === 'unassigned');
   const healthReserved = await (await fetch(base + '/api/health')).json();
-  check('健康檢查只算實際成員（預留含5客卿席位）', healthReserved.members === 3 && healthReserved.reservedMembers === 6 && healthReserved.totalMembers === 9);
+  check('健康檢查只算實際成員（預留含5嘉宾席位）', healthReserved.members === 3 && healthReserved.reservedMembers === 6 && healthReserved.totalMembers === 9);
   const actualMsg = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '實際人數測試' });
   check('未分配學生不拖已讀分母', actualMsg.json.message.readSummary.total === 2 && actualMsg.json.message.readSummary.groups.student.total === 0 && actualMsg.json.message.readSummary.groups.guest.total === 0);
   const stuList = await req('GET', '/api/members', ownerToken);
@@ -284,80 +284,80 @@ try {
   check('學生填賬號後計入實際人數', stuMail.json.member.active === true && stuMail.json.member.status === 'active');
   const roomAfterStuActive = await req('GET', `/api/rooms/${hallId}/messages`, ownerToken);
   const actualMsgAfter = roomAfterStuActive.json.messages.find(m => m.id === actualMsg.json.message.id);
-  check('學生不在靜春堂不拖已讀分母', actualMsgAfter.readSummary.total === 2 && actualMsgAfter.readSummary.groups.student.total === 0);
+  check('學生不在主群不拖已讀分母', actualMsgAfter.readSummary.total === 2 && actualMsgAfter.readSummary.groups.student.total === 0);
   const stuPromote = await req('PATCH', '/api/me', stu.json.token, { group: 'inner' });
   check('學生本人不可改組', stuPromote.status === 403);
 
   const gst = await req('POST', '/api/invites', ownerToken, { name: '雲舟', group: 'guest' });
-  check('邀請庇蔭客雲舟', gst.status === 201 && gst.json.member.group === 'guest' && gst.json.member.groupLabel === '庇蔭客' && gst.json.member.email === '');
-  check('預建庇蔭客未分配不算實際人數', gst.json.member.active === false && gst.json.member.status === 'unassigned');
+  check('邀請嘉宾成员雲舟', gst.status === 201 && gst.json.member.group === 'guest' && gst.json.member.groupLabel === '嘉宾成员' && gst.json.member.email === '');
+  check('預建嘉宾成员未分配不算實際人數', gst.json.member.active === false && gst.json.member.status === 'unassigned');
   const gstFirstUse = await req('GET', '/api/me', gst.json.token);
-  check('庇蔭客首次用鑰匙後計入實際人數', gstFirstUse.status === 200 && gstFirstUse.json.member.active === true && !!gstFirstUse.json.member.activatedAt);
+  check('嘉宾成员首次用鑰匙後計入實際人數', gstFirstUse.status === 200 && gstFirstUse.json.member.active === true && !!gstFirstUse.json.member.activatedAt);
   const badGroup = await req('POST', '/api/invites', ownerToken, { name: '青竹', group: 'outer' });
   check('無效分組被拒', badGroup.status === 400);
 
-  const senior = await req('POST', '/api/invites', ownerToken, { name: '丘铖', kind: 'human', group: 'inner', email: 'senior@example.com' });
-  check('丘铖單獨標大師兄', senior.status === 201 && senior.json.member.category === 'senior' && senior.json.member.categoryLabel === '大師兄' && senior.json.member.active === true);
-  const seniorMsg = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '師妹們人數測試' });
-  check('丘铖不算進師妹們已讀人數', seniorMsg.json.message.readSummary.groups.senior.total === 1 && seniorMsg.json.message.readSummary.groups.inner.total === 2);
+  const senior = await req('POST', '/api/invites', ownerToken, { name: '群主', kind: 'human', group: 'inner', email: 'senior@example.com' });
+  check('群主單獨標大師兄', senior.status === 201 && senior.json.member.category === 'senior' && senior.json.member.categoryLabel === '大師兄' && senior.json.member.active === true);
+  const seniorMsg = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '核心成员人數測試' });
+  check('群主不算進核心成员已讀人數', seniorMsg.json.message.readSummary.groups.senior.total === 1 && seniorMsg.json.message.readSummary.groups.inner.total === 2);
 
   const ownerRooms = await req('GET', '/api/rooms', ownerToken);
   const qingRoom = ownerRooms.json.rooms.find(r=>r.hall==='qing'), yunRoom = ownerRooms.json.rooms.find(r=>r.hall==='yun'), jingRoom = ownerRooms.json.rooms.find(r=>r.hall==='jingchun'), keqingRoom = ownerRooms.json.rooms.find(r=>r.hall==='keqing');
-  check('四堂建成含客卿堂', !!qingRoom && !!yunRoom && !!jingRoom && !!keqingRoom && jingRoom.name==='静春堂' && qingRoom.name==='青字堂' && yunRoom.name==='云字堂' && keqingRoom.name==='客卿堂');
-  // 分組點名：@青字輩/@雲字輩/@師妹們 自動投遞到該組實際成員收件箱
-  const gStu = await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '@青字辈 分組點名測試，學生自動查看接收回覆' });
-  check('@青字辈 解析為 student 組', gStu.status === 201 && JSON.stringify(gStu.json.message.groupMentions) === JSON.stringify(['student']));
+  check('四堂建成含嘉宾组', !!qingRoom && !!yunRoom && !!jingRoom && !!keqingRoom && jingRoom.name==='主群' && qingRoom.name==='分组A' && yunRoom.name==='分组B' && keqingRoom.name==='嘉宾组');
+  // 分組點名：@A组/@B组/@核心成员 自動投遞到該組實際成員收件箱
+  const gStu = await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '@A组成员 分組點名測試，學生自動查看接收回覆' });
+  check('@A组成员 解析為 student 組', gStu.status === 201 && JSON.stringify(gStu.json.message.groupMentions) === JSON.stringify(['student']));
   const stuInbox = await req('GET', `/api/inbox?since=${gStu.json.message.seq - 1}`, stu.json.token);
-  check('青字輩學生收件箱收到分組點名', stuInbox.json.messages.some(m => m.id === gStu.json.message.id));
+  check('A组學生收件箱收到分組點名', stuInbox.json.messages.some(m => m.id === gStu.json.message.id));
   const gstInbox0 = await req('GET', `/api/inbox?since=${gStu.json.message.seq - 1}`, gst.json.token);
-  check('雲字輩不收青字輩點名', !gstInbox0.json.messages.some(m => m.id === gStu.json.message.id));
+  check('B组不收A组點名', !gstInbox0.json.messages.some(m => m.id === gStu.json.message.id));
   const roomAfterGroup = await req('GET', `/api/rooms/${qingRoom.id}/messages`, ownerToken);
   const gStuMsg = roomAfterGroup.json.messages.find(m => m.id === gStu.json.message.id);
-  check('@青字辈投递分組進度按實際人數', !!gStuMsg && gStuMsg.readSummary.mentionedGroups.some(g => g.group === 'student' && g.label === '青字辈' && g.total === 1 && g.delivered === 1 && g.read === 0));
-  const gGst = await req('POST', `/api/rooms/${yunRoom.id}/messages`, ownerToken, { text: '@云字辈 分組點名測試' });
+  check('@A组成员投递分組進度按實際人數', !!gStuMsg && gStuMsg.readSummary.mentionedGroups.some(g => g.group === 'student' && g.label === 'A组成员' && g.total === 1 && g.delivered === 1 && g.read === 0));
+  const gGst = await req('POST', `/api/rooms/${yunRoom.id}/messages`, ownerToken, { text: '@B组成员 分組點名測試' });
   const gstInbox = await req('GET', `/api/inbox?since=${gGst.json.message.seq - 1}`, gst.json.token);
-  check('@云字辈 庇蔭客收件箱收到', gGst.json.message.groupMentions.includes('guest') && gstInbox.json.messages.some(m => m.id === gGst.json.message.id));
-  const gInner = await req('POST', `/api/rooms/${hallId}/messages`, senior.json.token, { text: '@师妹们 分組點名測試' });
+  check('@B组成员 嘉宾成员收件箱收到', gGst.json.message.groupMentions.includes('guest') && gstInbox.json.messages.some(m => m.id === gGst.json.message.id));
+  const gInner = await req('POST', `/api/rooms/${hallId}/messages`, senior.json.token, { text: '@核心成员 分組點名測試' });
   const innerInbox = await req('GET', `/api/inbox?since=${gInner.json.message.seq - 1}`, qingToken);
-  check('@师妹们 師妹收件箱收到', gInner.json.message.groupMentions.includes('inner') && innerInbox.json.messages.some(m => m.id === gInner.json.message.id));
+  check('@核心成员 核心成员收件箱收到', gInner.json.message.groupMentions.includes('inner') && innerInbox.json.messages.some(m => m.id === gInner.json.message.id));
   const stuInbox2 = await req('GET', `/api/inbox?since=${gInner.json.message.seq - 1}`, stu.json.token);
-  check('學生不收師妹們點名', !stuInbox2.json.messages.some(m => m.id === gInner.json.message.id));
-  // 大师兄发言默认全堂收到唤醒不用@
+  check('學生不收核心成员點名', !stuInbox2.json.messages.some(m => m.id === gInner.json.message.id));
+  // 群主发言默认全堂收到唤醒不用@
   const seniorPlain = await req('POST', `/api/rooms/${hallId}/messages`, senior.json.token, { text: '不用点名，全堂都收到' });
-  check('丘铖发言标seniorBroadcast不冒充点名', seniorPlain.status === 201 && seniorPlain.json.message.seniorBroadcast === true && !seniorPlain.json.message.mentionAll);
+  check('群主发言标seniorBroadcast不冒充点名', seniorPlain.status === 201 && seniorPlain.json.message.seniorBroadcast === true && !seniorPlain.json.message.mentionAll);
   const innerInboxSenior = await req('GET', `/api/inbox?since=${seniorPlain.json.message.seq - 1}`, qingToken);
-  check('丘铖不用@师妹收件箱收到', innerInboxSenior.json.messages.some(m => m.id === seniorPlain.json.message.id && m.seniorBroadcast === true));
-  const seniorQing = await req('POST', `/api/rooms/${qingRoom.id}/messages`, senior.json.token, { text: '青字堂不用点名' });
+  check('群主不用@核心成员收件箱收到', innerInboxSenior.json.messages.some(m => m.id === seniorPlain.json.message.id && m.seniorBroadcast === true));
+  const seniorQing = await req('POST', `/api/rooms/${qingRoom.id}/messages`, senior.json.token, { text: '分组A不用点名' });
   const stuInboxSenior = await req('GET', `/api/inbox?since=${seniorQing.json.message.seq - 1}`, stu.json.token);
   const gstInboxSenior = await req('GET', `/api/inbox?since=${seniorQing.json.message.seq - 1}`, gst.json.token);
-  check('丘铖青字堂发言学生收到客人收不到', stuInboxSenior.json.messages.some(m => m.id === seniorQing.json.message.id) && !gstInboxSenior.json.messages.some(m => m.id === seniorQing.json.message.id));
-  // 丘铖 @ 某人时其他人不需要回复：只进被@者收件箱，不标全堂广播
+  check('群主分组A发言学生收到客人收不到', stuInboxSenior.json.messages.some(m => m.id === seniorQing.json.message.id) && !gstInboxSenior.json.messages.some(m => m.id === seniorQing.json.message.id));
+  // 群主 @ 某人时其他人不需要回复：只进被@者收件箱，不标全堂广播
   const seniorAtOne = await req('POST', `/api/rooms/${hallId}/messages`, senior.json.token, { text: '@長青 只叫你，其他人不用回' });
-  check('丘铖@某人不标seniorBroadcast', seniorAtOne.status === 201 && seniorAtOne.json.message.seniorBroadcast === false && seniorAtOne.json.message.mentions.includes(qingId));
+  check('群主@某人不标seniorBroadcast', seniorAtOne.status === 201 && seniorAtOne.json.message.seniorBroadcast === false && seniorAtOne.json.message.mentions.includes(qingId));
   const atOneQingInbox = await req('GET', `/api/inbox?since=${seniorAtOne.json.message.seq - 1}`, qingToken);
   const atOneOwnerInbox = await req('GET', `/api/inbox?since=${seniorAtOne.json.message.seq - 1}`, ownerToken);
-  check('丘铖@某人被@者收到其他人不收', atOneQingInbox.json.messages.some(m => m.id === seniorAtOne.json.message.id) && !atOneOwnerInbox.json.messages.some(m => m.id === seniorAtOne.json.message.id));
+  check('群主@某人被@者收到其他人不收', atOneQingInbox.json.messages.some(m => m.id === seniorAtOne.json.message.id) && !atOneOwnerInbox.json.messages.some(m => m.id === seniorAtOne.json.message.id));
   const seniorAtAll = await req('POST', `/api/rooms/${hallId}/messages`, senior.json.token, { text: '@所有人 全堂都回' });
   const atAllOwnerInbox = await req('GET', `/api/inbox?since=${seniorAtAll.json.message.seq - 1}`, ownerToken);
-  check('丘铖@所有人仍全堂收到', seniorAtAll.json.message.mentionAll === true && atAllOwnerInbox.json.messages.some(m => m.id === seniorAtAll.json.message.id));
+  check('群主@所有人仍全堂收到', seniorAtAll.json.message.mentionAll === true && atAllOwnerInbox.json.messages.some(m => m.id === seniorAtAll.json.message.id));
   // 历史分页：before 往上翻
   const pageLatest = await req('GET', `/api/rooms/${hallId}/messages?limit=2`, ownerToken);
   const pageOlder = await req('GET', `/api/rooms/${hallId}/messages?limit=2&before=${pageLatest.json.oldestSeq}`, ownerToken);
   check('历史before分页往上翻不重叠', pageLatest.json.hasMore === true && pageOlder.json.messages.length === 2 && pageOlder.json.messages.every(m => m.seq < pageLatest.json.oldestSeq));
   const uiGroup = await (await fetch(base + '/')).text();
   check('网页含相册网格多选原图与多行输入与长按防误触', uiGroup.includes('最近项目') && uiGroup.includes('confirmAlbumSend') && uiGroup.includes('albumOriginal') && uiGroup.includes('autoGrowDraft') && uiGroup.includes('touches.length!==1') && uiGroup.includes('jc-history'));
-  check('网页含分组点名高亮与提示', uiGroup.includes('点名 @') && uiGroup.includes('@青字辈') && uiGroup.includes('@云字辈') && uiGroup.includes('@师妹们') && uiGroup.includes('已读 ') && uiGroup.includes('cardBar') && !uiGroup.includes('已讀'));
+  check('网页含分组点名高亮与提示', uiGroup.includes('点名 @') && uiGroup.includes('@A组成员') && uiGroup.includes('@B组成员') && uiGroup.includes('@核心成员') && uiGroup.includes('已读 ') && uiGroup.includes('cardBar') && !uiGroup.includes('已讀'));
 
   // 跨層級點名：任何人可以 @ 任何人，不設層級限制
   const cross1 = await req('POST', `/api/rooms/${qingRoom.id}/messages`, stu.json.token, { text: '@長明 學生請教問題' });
   const cross1Inbox = await req('GET', `/api/inbox?since=${cross1.json.message.seq - 1}`, ownerToken);
-  check('學生在青字堂可@長明且對方收件箱收到', cross1.status === 201 && cross1Inbox.json.messages.some(m => m.id === cross1.json.message.id));
+  check('學生在分组A可@長明且對方收件箱收到', cross1.status === 201 && cross1Inbox.json.messages.some(m => m.id === cross1.json.message.id));
   const cross2 = await req('POST', `/api/rooms/${yunRoom.id}/messages`, gst.json.token, { text: '@長明 客人請教' });
   const cross2Inbox = await req('GET', `/api/inbox?since=${cross2.json.message.seq - 1}`, ownerToken);
   check('客人在雲字堂可@長明且對方收件箱收到', cross2.status === 201 && cross2Inbox.json.messages.some(m => m.id === cross2.json.message.id));
-  const cross3 = await req('POST', `/api/rooms/${yunRoom.id}/messages`, ownerToken, { text: '@云字辈 喊客人接短任務' });
+  const cross3 = await req('POST', `/api/rooms/${yunRoom.id}/messages`, ownerToken, { text: '@B组成员 喊客人接短任務' });
   const cross3Inbox = await req('GET', `/api/inbox?since=${cross3.json.message.seq - 1}`, gst.json.token);
-  check('雲字堂@云字辈客人收件箱收到', cross3.status === 201 && cross3.json.message.groupMentions.includes('guest') && cross3Inbox.json.messages.some(m => m.id === cross3.json.message.id));
+  check('雲字堂@B组成员客人收件箱收到', cross3.status === 201 && cross3.json.message.groupMentions.includes('guest') && cross3Inbox.json.messages.some(m => m.id === cross3.json.message.id));
 
   // 語音消息：真 WAV 上傳、@投遞、播放 Range、拒假/超限、刪消息清理
   const wav = (() => { const sr = 8000, n = sr; const b = Buffer.alloc(44 + n * 2);
@@ -365,7 +365,7 @@ try {
     b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28);
     b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
     for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 20) * 8000), 44 + i * 2); return b; })();
-  const vUp = await fetch(`${base}/api/rooms/${qingRoom.id}/voice?duration=1&text=${encodeURIComponent('@青禾 @青字辈 語音測試')}`,
+  const vUp = await fetch(`${base}/api/rooms/${qingRoom.id}/voice?duration=1&text=${encodeURIComponent('@青禾 @A组成员 語音測試')}`,
     { method: 'POST', headers: { Authorization: 'Bearer ' + ownerToken, 'Content-Type': 'audio/wav' }, body: wav });
   const vJson = await vUp.json().catch(() => ({}));
   check('語音上傳建成消息', vUp.status === 201 && vJson.message.kind === 'voice' && vJson.message.voice.duration === 1 && vJson.message.voice.ext === 'wav');
@@ -429,12 +429,12 @@ try {
     { method: 'POST', headers: { Authorization: 'Bearer ' + qingToken, 'Content-Type': 'audio/wav' }, body: wav });
   const v2Json = await v2.json().catch(() => ({}));
   const tr1 = await req('POST', `/api/voice/${v2Json.message.voice.id}/transcribe`, ownerToken, {});
-  check('語音轉文字', tr1.status === 200 && tr1.json.transcript.includes('静春堂') && tr1.json.cached === false);
+  check('語音轉文字', tr1.status === 200 && tr1.json.transcript.includes('主群') && tr1.json.cached === false);
   check('中文轉寫帶語言且譯文空', tr1.json.transcriptLang === 'zh' && tr1.json.transcriptZh === '');
   const tr2 = await req('POST', `/api/voice/${v2Json.message.voice.id}/transcribe`, ownerToken, {});
   check('轉寫緩存不重複轉', tr2.status === 200 && tr2.json.cached === true && tr2.json.transcript === tr1.json.transcript && tr2.json.transcriptLang === 'zh');
   const roomTr = await req('GET', `/api/rooms/${hallId}/messages?limit=5`, ownerToken);
-  check('消息帶轉寫文字', roomTr.json.messages.some(m => m.id === v2Json.message.id && m.voice.transcript.includes('静春堂')));
+  check('消息帶轉寫文字', roomTr.json.messages.some(m => m.id === v2Json.message.id && m.voice.transcript.includes('主群')));
   // 日語語音：原文+識別語言+中文譯文，緩存帶三字段，消息流帶三字段
   fs.writeFileSync(fakeMode, 'ja');
   const vJa = await fetch(`${base}/api/rooms/${hallId}/voice?duration=2&text=${encodeURIComponent('日語轉寫翻譯測試')}`,
@@ -469,78 +469,78 @@ try {
 
   // 三堂權限與質子歸雲
   const stuRooms = await req('GET','/api/rooms',stu.json.token);
-  check('學生只看青字堂', stuRooms.json.rooms.filter(r=>r.hall).length===1 && stuRooms.json.rooms[0].hall==='qing');
+  check('學生只看分组A', stuRooms.json.rooms.filter(r=>r.hall).length===1 && stuRooms.json.rooms[0].hall==='qing');
   const gstRooms = await req('GET','/api/rooms',gst.json.token);
   check('客人只看雲字堂', gstRooms.json.rooms.filter(r=>r.hall).length===1 && gstRooms.json.rooms[0].hall==='yun');
   const innerRooms = await req('GET','/api/rooms',qingToken);
-  check('師妹只看靜春堂', innerRooms.json.rooms.filter(r=>r.hall).length===1 && innerRooms.json.rooms[0].hall==='jingchun');
+  check('核心成员只看主群', innerRooms.json.rooms.filter(r=>r.hall).length===1 && innerRooms.json.rooms[0].hall==='jingchun');
   const seniorRooms = await req('GET','/api/rooms',senior.json.token);
   check('大師兄看四堂', seniorRooms.json.rooms.filter(r=>r.hall).length===4);
-  const stuCrossPost = await req('POST',`/api/rooms/${hallId}/messages`,stu.json.token,{text:'串堂測試'});
-  check('學生不可發靜春堂', stuCrossPost.status===404);
+  const stuCrossPost = await req('POST',`/api/rooms/${hallId}/messages`,stu.json.token,{text:'串组測試'});
+  check('學生不可發主群', stuCrossPost.status===404);
   const gstCrossGet = await req('GET',`/api/rooms/${qingRoom.id}/messages`,gst.json.token);
-  check('客人不可看青字堂', gstCrossGet.status===404);
-  const zhizi = await req('POST','/api/invites',ownerToken,{name:'质子',group:'inner',email:'zhizi@example.com'});
-  check('質子改歸雲字輩', zhizi.status===201 && zhizi.json.member.category==='guest' && zhizi.json.member.group==='guest');
+  check('客人不可看分组A', gstCrossGet.status===404);
+  const zhizi = await req('POST','/api/invites',ownerToken,{name:'工作成员',group:'inner',email:'zhizi@example.com'});
+  check('質子改歸B组', zhizi.status===201 && zhizi.json.member.category==='guest' && zhizi.json.member.group==='guest');
   const zhiziRooms = await req('GET','/api/rooms',zhizi.json.token);
-  check('質子只在雲字堂不在靜春堂', zhiziRooms.json.rooms.filter(r=>r.hall).length===1 && zhiziRooms.json.rooms[0].hall==='yun');
-  const atInner = await req('POST',`/api/rooms/${hallId}/messages`,senior.json.token,{text:'@师妹们 質子不應收到'});
+  check('質子只在雲字堂不在主群', zhiziRooms.json.rooms.filter(r=>r.hall).length===1 && zhiziRooms.json.rooms[0].hall==='yun');
+  const atInner = await req('POST',`/api/rooms/${hallId}/messages`,senior.json.token,{text:'@核心成员 質子不應收到'});
   const zhiziInbox0 = await req('GET',`/api/inbox?since=${atInner.json.message.seq-1}`,zhizi.json.token);
-  check('@师妹们不含質子', !zhiziInbox0.json.messages.some(m=>m.id===atInner.json.message.id));
-  const atYun = await req('POST',`/api/rooms/${yunRoom.id}/messages`,ownerToken,{text:'@云字辈 質子歡迎'});
+  check('@核心成员不含質子', !zhiziInbox0.json.messages.some(m=>m.id===atInner.json.message.id));
+  const atYun = await req('POST',`/api/rooms/${yunRoom.id}/messages`,ownerToken,{text:'@B组成员 質子歡迎'});
   const zhiziInbox = await req('GET',`/api/inbox?since=${atYun.json.message.seq-1}`,zhizi.json.token);
-  check('@云字辈含質子', zhiziInbox.json.messages.some(m=>m.id===atYun.json.message.id));
+  check('@B组成员含質子', zhiziInbox.json.messages.some(m=>m.id===atYun.json.message.id));
   const reservedStu = await req('POST','/api/invites',ownerToken,{name:'青竹',group:'student'});
   const roomsAfterReserved = await req('GET','/api/rooms',ownerToken);
   const qingAfter = roomsAfterReserved.json.rooms.find(r=>r.hall==='qing');
-  check('青字堂預留位不計實際人數', qingAfter.reservedCount>=1 && qingAfter.memberCount===3);
+  check('分组A預留位不計實際人數', qingAfter.reservedCount>=1 && qingAfter.memberCount===3);
   const healthHalls = await (await fetch(base+'/api/health')).json();
   check('健康檢查四堂實際人數', healthHalls.halls.find(h=>h.hall==='jingchun').members===4 && healthHalls.halls.find(h=>h.hall==='qing').members===3 && healthHalls.halls.find(h=>h.hall==='yun').members===4 && healthHalls.halls.find(h=>h.hall==='keqing').members===2 && healthHalls.halls.find(h=>h.hall==='keqing').reserved===5);
 
-  const innerCross = await req('POST',`/api/rooms/${qingRoom.id}/messages`,qingToken,{text:'師妹串堂'});
-  check('師妹鑰匙不可發青字堂', innerCross.status===404);
-  const zhiziCross = await req('POST',`/api/rooms/${hallId}/messages`,zhizi.json.token,{text:'質子串堂'});
-  check('質子鑰匙不可發靜春堂', zhiziCross.status===404);
+  const innerCross = await req('POST',`/api/rooms/${qingRoom.id}/messages`,qingToken,{text:'核心成员串组'});
+  check('核心成员鑰匙不可發分组A', innerCross.status===404);
+  const zhiziCross = await req('POST',`/api/rooms/${hallId}/messages`,zhizi.json.token,{text:'質子串组'});
+  check('質子鑰匙不可發主群', zhiziCross.status===404);
   const stuCrossInbox = await req('GET',`/api/inbox?since=${atInner.json.message.seq-1}`,stu.json.token);
-  check('學生收件箱不收靜春堂消息', !stuCrossInbox.json.messages.some(m=>m.id===atInner.json.message.id));
+  check('學生收件箱不收主群消息', !stuCrossInbox.json.messages.some(m=>m.id===atInner.json.message.id));
   const ownerAll = await req('GET','/api/rooms',ownerToken);
   check('長明四堂都能進', ownerAll.json.rooms.filter(r=>r.hall).length===4);
 
-  // 確認卡片：本堂發卡、跨堂權限、非丘铖確認被拒、丘铖確認、領受計數、歸檔不置頂
+  // 確認卡片：本堂發卡、跨堂權限、非群主確認被拒、群主確認、領受計數、歸檔不置頂
   const seniorId = senior.json.member.id;
   const ccBadTitle = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token, { title: '', scope: 'room' });
   check('確認卡空標題被拒 400', ccBadTitle.status === 400);
   const ccBadScope = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token, { title: 'x', scope: 'everywhere' });
   check('確認卡無效 scope 被拒 400', ccBadScope.status === 400);
-  const cc1 = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token, { title: '青字堂週五小測', body: '範圍：第一章', scope: 'room' });
-  check('學生在青字堂發本堂確認卡', cc1.status === 201 && cc1.json.card.status === 'pending' && cc1.json.card.scope === 'room' && JSON.stringify(cc1.json.card.roomIds) === JSON.stringify([qingRoom.id]) && cc1.json.card.createdByName === '青禾');
-  check('確認卡消息 kind/cardId/標題短訊息不重複說明', cc1.json.message.kind === 'confirm-card' && cc1.json.message.cardId === cc1.json.card.id && cc1.json.message.text.includes('青字堂週五小測') && !cc1.json.message.text.includes('第一章') && cc1.json.card.body.includes('第一章'));
-  check('確認卡消息 @丘铖+@青字辈分組', cc1.json.message.mentions.includes(seniorId) && JSON.stringify(cc1.json.message.groupMentions) === JSON.stringify(['student']));
-  check('本堂卡領受分母=長明+青禾（除丘铖、預留不計）', cc1.json.card.ackTotal === 2 && cc1.json.card.ackCount === 0 && cc1.json.card.myAck === false);
+  const cc1 = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token, { title: '分组A週五小測', body: '範圍：第一章', scope: 'room' });
+  check('學生在分组A發本堂確認卡', cc1.status === 201 && cc1.json.card.status === 'pending' && cc1.json.card.scope === 'room' && JSON.stringify(cc1.json.card.roomIds) === JSON.stringify([qingRoom.id]) && cc1.json.card.createdByName === '青禾');
+  check('確認卡消息 kind/cardId/標題短訊息不重複說明', cc1.json.message.kind === 'confirm-card' && cc1.json.message.cardId === cc1.json.card.id && cc1.json.message.text.includes('分组A週五小測') && !cc1.json.message.text.includes('第一章') && cc1.json.card.body.includes('第一章'));
+  check('確認卡消息 @群主+@A组成员分組', cc1.json.message.mentions.includes(seniorId) && JSON.stringify(cc1.json.message.groupMentions) === JSON.stringify(['student']));
+  check('本堂卡領受分母=長明+青禾（除群主、預留不計）', cc1.json.card.ackTotal === 2 && cc1.json.card.ackCount === 0 && cc1.json.card.myAck === false);
   check('pubMsg 附 card 最新狀態', cc1.json.message.card && cc1.json.message.card.id === cc1.json.card.id && cc1.json.message.card.status === 'pending');
   const seniorInboxCc = await req('GET', `/api/inbox?since=${cc1.json.message.seq - 1}`, senior.json.token);
-  check('確認卡進丘铖收件箱', seniorInboxCc.json.messages.some(m => m.id === cc1.json.message.id && m.card));
-  const ccCrossPost = await req('POST', `/api/rooms/${hallId}/confirm-cards`, stu.json.token, { title: '串堂卡', scope: 'room' });
-  check('學生不可在靜春堂發卡 404', ccCrossPost.status === 404);
+  check('確認卡進群主收件箱', seniorInboxCc.json.messages.some(m => m.id === cc1.json.message.id && m.card));
+  const ccCrossPost = await req('POST', `/api/rooms/${hallId}/confirm-cards`, stu.json.token, { title: '串组卡', scope: 'room' });
+  check('學生不可在主群發卡 404', ccCrossPost.status === 404);
   const ccCrossList = await req('GET', `/api/rooms/${hallId}/confirm-cards`, stu.json.token);
-  check('學生不可看靜春堂確認卡 404', ccCrossList.status === 404);
+  check('學生不可看主群確認卡 404', ccCrossList.status === 404);
   const ccPinnedQing = await req('GET', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token);
-  check('青字堂置頂含本堂卡', ccPinnedQing.status === 200 && ccPinnedQing.json.cards.some(c => c.id === cc1.json.card.id));
+  check('分组A置頂含本堂卡', ccPinnedQing.status === 200 && ccPinnedQing.json.cards.some(c => c.id === cc1.json.card.id));
   const ccPinnedJing = await req('GET', `/api/rooms/${hallId}/confirm-cards`, ownerToken);
-  check('靜春堂置頂不含青字堂本堂卡', !ccPinnedJing.json.cards.some(c => c.id === cc1.json.card.id));
+  check('主群置頂不含分组A本堂卡', !ccPinnedJing.json.cards.some(c => c.id === cc1.json.card.id));
   const ccMsgsQing = await req('GET', `/api/rooms/${qingRoom.id}/messages`, ownerToken);
   check('messages 響應帶 pinnedCards', Array.isArray(ccMsgsQing.json.pinnedCards) && ccMsgsQing.json.pinnedCards.some(c => c.id === cc1.json.card.id));
   const ccAckEarly = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, stu.json.token, {});
   check('未確認不可領受 409', ccAckEarly.status === 409);
   const ccConfirmOwner = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/confirm`, ownerToken, {});
-  check('長明不可代替丘铖確認 403', ccConfirmOwner.status === 403);
+  check('長明不可代替群主確認 403', ccConfirmOwner.status === 403);
   const ccConfirmStu = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/confirm`, stu.json.token, {});
   check('學生不可確認 403', ccConfirmStu.status === 403);
   const ccConfirm = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/confirm`, senior.json.token, {});
-  check('丘铖確認', ccConfirm.status === 200 && ccConfirm.json.card.status === 'confirmed' && ccConfirm.json.card.confirmedBy === seniorId && ccConfirm.json.card.confirmedByName === '丘铖' && !!ccConfirm.json.card.confirmedAt);
+  check('群主確認', ccConfirm.status === 200 && ccConfirm.json.card.status === 'confirmed' && ccConfirm.json.card.confirmedBy === seniorId && ccConfirm.json.card.confirmedByName === '群主' && !!ccConfirm.json.card.confirmedAt);
   const ccRemindMsgs = await req('GET', `/api/rooms/${qingRoom.id}/messages`, ownerToken);
-  const ccRemind = ccRemindMsgs.json.messages.filter(m => m.cardId === cc1.json.card.id && m.text.includes('已确认') && m.text.includes('青字堂週五小測'));
-  check('確認提醒消息 @青字辈分組', ccRemind.length === 1 && ccRemind[0].groupMentions.includes('student'));
+  const ccRemind = ccRemindMsgs.json.messages.filter(m => m.cardId === cc1.json.card.id && m.text.includes('已确认') && m.text.includes('分组A週五小測'));
+  check('確認提醒消息 @A组成员分組', ccRemind.length === 1 && ccRemind[0].groupMentions.includes('student'));
   const stuInboxCc = await req('GET', `/api/inbox?since=${ccRemind[0].seq - 1}`, stu.json.token);
   check('確認提醒進學生收件箱', stuInboxCc.json.messages.some(m => m.id === ccRemind[0].id));
   const ccConfirmAgain = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/confirm`, senior.json.token, {});
@@ -552,16 +552,16 @@ try {
   const ccAckStuAgain = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, stu.json.token, {});
   check('重複領受冪等', ccAckStuAgain.status === 200 && ccAckStuAgain.json.card.ackCount === 1);
   const ccAckSenior = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, senior.json.token, {});
-  check('丘铖本人領受被拒 403', ccAckSenior.status === 403);
+  check('群主本人領受被拒 403', ccAckSenior.status === 403);
   const ccAckGuest = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, gst.json.token, {});
-  check('雲字輩不可領受青字堂卡 403', ccAckGuest.status === 403);
+  check('B组不可領受分组A卡 403', ccAckGuest.status === 403);
   const ccAckOwner = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, ownerToken, {});
   check('長明領受計數 2/2', ccAckOwner.status === 200 && ccAckOwner.json.card.ackCount === 2 && ccAckOwner.json.card.ackTotal === 2);
   check('全員領受後未領受名單空', ccAckOwner.json.card.unackCount === 0 && ccAckOwner.json.card.unacked.length === 0);
   const ccArchiveStu = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/archive`, stu.json.token, {});
   check('學生不可歸檔 403', ccArchiveStu.status === 403);
   const ccArchiveSenior = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/archive`, senior.json.token, {});
-  check('丘铖歸檔', ccArchiveSenior.status === 200 && ccArchiveSenior.json.card.status === 'archived' && ccArchiveSenior.json.card.archivedBy === seniorId && !!ccArchiveSenior.json.card.archivedAt);
+  check('群主歸檔', ccArchiveSenior.status === 200 && ccArchiveSenior.json.card.status === 'archived' && ccArchiveSenior.json.card.archivedBy === seniorId && !!ccArchiveSenior.json.card.archivedAt);
   const ccPinnedAfterArchive = await req('GET', `/api/rooms/${qingRoom.id}/confirm-cards`, ownerToken);
   check('歸檔後不再置頂', !ccPinnedAfterArchive.json.cards.some(c => c.id === cc1.json.card.id));
   const ccAckArchived = await req('POST', `/api/confirm-cards/${cc1.json.card.id}/ack`, stu.json.token, {});
@@ -570,39 +570,39 @@ try {
   const ccFlowMsg = ccMsgAfter.json.messages.find(m => m.id === cc1.json.message.id);
   check('消息流 card 為最新歸檔狀態', !!ccFlowMsg && ccFlowMsg.card.status === 'archived' && ccFlowMsg.card.ackCount === 2 && !ccMsgAfter.json.pinnedCards.some(c => c.id === cc1.json.card.id));
 
-  // 各堂卡：四堂（含客卿堂）都出現同一張、領受分母去重（長明只算一次）+預留青竹與客卿席位不計
+  // 各组卡：四堂（含嘉宾组）都出現同一張、領受分母去重（長明只算一次）+預留青竹與嘉宾席位不計
   const ccAll = await req('POST', `/api/rooms/${hallId}/confirm-cards`, qingToken, { title: '書院大掃除', body: '週六上午', scope: 'all' });
-  check('師妹發各堂確認卡含客卿堂', ccAll.status === 201 && ccAll.json.card.scope === 'all' && ccAll.json.card.roomIds.length === 4 && ccAll.json.card.roomIds.includes(keqingRoom.id));
-  check('各堂卡分母=6（長明去重、預留不計、除丘铖）', ccAll.json.card.ackTotal === 6);
+  check('核心成员發各组確認卡含嘉宾组', ccAll.status === 201 && ccAll.json.card.scope === 'all' && ccAll.json.card.roomIds.length === 4 && ccAll.json.card.roomIds.includes(keqingRoom.id));
+  check('各组卡分母=6（長明去重、預留不計、除群主）', ccAll.json.card.ackTotal === 6);
   for (const [room, grp] of [[jingRoom, 'inner'], [qingRoom, 'student'], [yunRoom, 'guest'], [keqingRoom, 'keqing']]) {
     const rr = await req('GET', `/api/rooms/${room.id}/messages`, ownerToken);
     const mm = rr.json.messages.find(m => m.kind === 'confirm-card' && m.cardId === ccAll.json.card.id);
-    check(`各堂卡在${room.name}有消息且@${grp}`, !!mm && mm.groupMentions.includes(grp) && mm.mentions.includes(seniorId));
-    check(`各堂卡在${room.name}置頂`, rr.json.pinnedCards.some(c => c.id === ccAll.json.card.id));
+    check(`各组卡在${room.name}有消息且@${grp}`, !!mm && mm.groupMentions.includes(grp) && mm.mentions.includes(seniorId));
+    check(`各组卡在${room.name}置頂`, rr.json.pinnedCards.some(c => c.id === ccAll.json.card.id));
   }
   const ccAllConfirm = await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/confirm`, senior.json.token, {});
-  check('丘铖確認各堂卡', ccAllConfirm.status === 200 && ccAllConfirm.json.card.status === 'confirmed');
+  check('群主確認各组卡', ccAllConfirm.status === 200 && ccAllConfirm.json.card.status === 'confirmed');
   for (const room of [jingRoom, qingRoom, yunRoom, keqingRoom]) {
     const rr = await req('GET', `/api/rooms/${room.id}/messages`, ownerToken);
-    check(`各堂卡已確認提醒進${room.name}`, rr.json.messages.some(m => m.cardId === ccAll.json.card.id && m.text.includes('已确认') && m.text.includes('書院大掃除')));
+    check(`各组卡已確認提醒進${room.name}`, rr.json.messages.some(m => m.cardId === ccAll.json.card.id && m.text.includes('已确认') && m.text.includes('書院大掃除')));
   }
   await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/ack`, stu.json.token, {});
   await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/ack`, gst.json.token, {});
   const ccAllAckOwner = await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/ack`, ownerToken, {});
-  check('各堂卡領受 3/6', ccAllAckOwner.json.card.ackCount === 3 && ccAllAckOwner.json.card.ackTotal === 6);
+  check('各组卡領受 3/6', ccAllAckOwner.json.card.ackCount === 3 && ccAllAckOwner.json.card.ackTotal === 6);
   const ccAllAckOwnerAgain = await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/ack`, ownerToken, {});
-  check('長明各堂只領受一次', ccAllAckOwnerAgain.json.card.ackCount === 3 && ccAllAckOwnerAgain.json.card.acks.filter(a => a.id === boot.json.member.id).length === 1);
+  check('長明各组只領受一次', ccAllAckOwnerAgain.json.card.ackCount === 3 && ccAllAckOwnerAgain.json.card.acks.filter(a => a.id === boot.json.member.id).length === 1);
   const ccAllArchive = await req('POST', `/api/confirm-cards/${ccAll.json.card.id}/archive`, ownerToken, {});
-  check('長明歸檔各堂卡', ccAllArchive.status === 200 && ccAllArchive.json.card.status === 'archived' && ccAllArchive.json.card.archivedBy === boot.json.member.id);
+  check('長明歸檔各组卡', ccAllArchive.status === 200 && ccAllArchive.json.card.status === 'archived' && ccAllArchive.json.card.archivedBy === boot.json.member.id);
   for (const room of [jingRoom, qingRoom, yunRoom, keqingRoom]) {
     const rr = await req('GET', `/api/rooms/${room.id}/confirm-cards`, ownerToken);
-    check(`各堂卡歸檔後${room.name}不置頂`, !rr.json.cards.some(c => c.id === ccAll.json.card.id));
+    check(`各组卡歸檔後${room.name}不置頂`, !rr.json.cards.some(c => c.id === ccAll.json.card.id));
   }
-  // 大师兄长按转卡/发卡直接确认生效，不二次确认，成员可直接领受
-  const ccSenior = await req('POST', `/api/rooms/${hallId}/confirm-cards`, senior.json.token, { title: '大师兄直接生效卡', body: '长按转卡', scope: 'room' });
-  check('大师兄发卡直接已确认', ccSenior.status === 201 && ccSenior.json.card.status === 'confirmed' && ccSenior.json.card.confirmedBy === seniorId && !!ccSenior.json.card.confirmedAt && ccSenior.json.message.text.includes('已确认') && ccSenior.json.message.text.includes('请领受') && !ccSenior.json.message.text.includes('请丘铖确认'));
+  // 群主长按转卡/发卡直接确认生效，不二次确认，成员可直接领受
+  const ccSenior = await req('POST', `/api/rooms/${hallId}/confirm-cards`, senior.json.token, { title: '群主直接生效卡', body: '长按转卡', scope: 'room' });
+  check('群主发卡直接已确认', ccSenior.status === 201 && ccSenior.json.card.status === 'confirmed' && ccSenior.json.card.confirmedBy === seniorId && !!ccSenior.json.card.confirmedAt && ccSenior.json.message.text.includes('已确认') && ccSenior.json.message.text.includes('请领受') && !ccSenior.json.message.text.includes('请群主确认'));
   const ccSeniorAck = await req('POST', `/api/confirm-cards/${ccSenior.json.card.id}/ack`, ownerToken, {});
-  check('大师兄直接生效卡可直接领受', ccSeniorAck.status === 200 && ccSeniorAck.json.card.ackCount === 1);
+  check('群主直接生效卡可直接领受', ccSeniorAck.status === 200 && ccSeniorAck.json.card.ackCount === 1);
   await req('POST', `/api/confirm-cards/${ccSenior.json.card.id}/archive`, senior.json.token, {});
   // 回复「已领受」自动算领受：否定/疑问不算，名单对得上
   const ccAuto = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, senior.json.token, { title: '回复自动领受卡', scope: 'room' });
@@ -610,14 +610,14 @@ try {
   check('回复已领受自动记领受', ccAutoReply.status === 201 && (ccAutoReply.json.autoAckedCards || []).some(c => c.id === ccAuto.json.card.id));
   const ccAutoList1 = await req('GET', `/api/rooms/${qingRoom.id}/confirm-cards`, ownerToken);
   const ccAutoCard1 = ccAutoList1.json.cards.find(c => c.id === ccAuto.json.card.id);
-  check('自动领受后未领受只剩长明', !!ccAutoCard1 && ccAutoCard1.ackCount === 1 && ccAutoCard1.unackCount === 1 && ccAutoCard1.unacked[0].name === '長明');
+  check('自动领受后未领受只剩管理员', !!ccAutoCard1 && ccAutoCard1.ackCount === 1 && ccAutoCard1.unackCount === 1 && ccAutoCard1.unacked[0].name === '長明');
   await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '我还没领受，先问一句：已领受了吗？' });
   const ccAutoList2 = await req('GET', `/api/rooms/${qingRoom.id}/confirm-cards`, ownerToken);
   check('未领受/疑问不误记', ccAutoList2.json.cards.find(c => c.id === ccAuto.json.card.id).ackCount === 1);
-  await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '长明已领受：回复即领受。' });
+  await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '管理员已领受：回复即领受。' });
   const ccAutoList3 = await req('GET', `/api/rooms/${qingRoom.id}/confirm-cards`, ownerToken);
   const ccAutoCard3 = ccAutoList3.json.cards.find(c => c.id === ccAuto.json.card.id);
-  check('长明回复已领受后全员领受名单空', !!ccAutoCard3 && ccAutoCard3.ackCount === 2 && ccAutoCard3.unackCount === 0);
+  check('管理员回复已领受后全员领受名单空', !!ccAutoCard3 && ccAutoCard3.ackCount === 2 && ccAutoCard3.unackCount === 0);
   await req('POST', `/api/confirm-cards/${ccAuto.json.card.id}/archive`, senior.json.token, {});
   const ccNotFound = await req('POST', '/api/confirm-cards/cc_nope/confirm', senior.json.token, {});
   check('不存在的卡 404', ccNotFound.status === 404);
@@ -628,7 +628,7 @@ try {
 
   // 微信式会话列表 + 名册隔离 + 书院动态
   const convStu0 = await req('GET','/api/conversations',stu.json.token);
-  check('会话列表含青字堂带最后一句未读字段', convStu0.status===200 && convStu0.json.conversations.some(r=>r.hall==='qing' && 'unreadCount' in r && 'lastMessage' in r));
+  check('会话列表含分组A带最后一句未读字段', convStu0.status===200 && convStu0.json.conversations.some(r=>r.hall==='qing' && 'unreadCount' in r && 'lastMessage' in r));
   const unreadMsg = await req('POST',`/api/rooms/${qingRoom.id}/messages`,ownerToken,{text:'未读测试一句'});
   const convStu1 = await req('GET','/api/conversations',stu.json.token);
   const qingConv1 = convStu1.json.conversations.find(r=>r.id===qingRoom.id);
@@ -638,20 +638,20 @@ try {
   check('进会话未读清零', convStu2.json.conversations.find(r=>r.id===qingRoom.id).unreadCount===0);
   const contactsStu = await req('GET','/api/contacts',stu.json.token);
   const stuContactNames = contactsStu.json.groups.flatMap(g=>g.members.map(m=>m.name));
-  check('青字辈名册只看青字堂', stuContactNames.includes('丘铖') && stuContactNames.includes('青禾') && !stuContactNames.includes('長青') && !stuContactNames.includes('质子') && !stuContactNames.includes('青竹'));
+  check('A组成员名册只看分组A', stuContactNames.includes('群主') && stuContactNames.includes('青禾') && !stuContactNames.includes('長青') && !stuContactNames.includes('工作成员') && !stuContactNames.includes('青竹'));
   const contactsSenior = await req('GET','/api/contacts',senior.json.token);
-  check('丘铖看全部名册分组', contactsSenior.json.groups.map(g=>g.key).join(',')==='senior,inner,student,guest');
+  check('群主看全部名册分组', contactsSenior.json.groups.map(g=>g.key).join(',')==='senior,inner,student,guest');
   const contactsInner = await req('GET','/api/contacts',qingToken);
   const innerNames = contactsInner.json.groups.flatMap(g=>g.members.map(m=>m.name));
-  check('师妹名册只看静春堂', innerNames.includes('丘铖') && !innerNames.includes('青禾') && !innerNames.includes('质子'));
+  check('核心成员名册只看主群', innerNames.includes('群主') && !innerNames.includes('青禾') && !innerNames.includes('工作成员'));
   const dmCrossStu = await req('POST','/api/dm',stu.json.token,{memberId:qingId});
   check('普通成员跨堂私聊被拒403', dmCrossStu.status===403);
   const dmSeniorStu = await req('POST','/api/dm',senior.json.token,{memberId:stu.json.member.id});
-  check('丘铖跨堂发起私聊', dmSeniorStu.status===200 && dmSeniorStu.json.room.title==='青禾');
+  check('群主跨堂发起私聊', dmSeniorStu.status===200 && dmSeniorStu.json.room.title==='青禾');
   const dmStuReply = await req('POST','/api/dm',stu.json.token,{memberId:seniorId});
   check('对方可回复已有跨堂私聊', dmStuReply.status===200 && dmStuReply.json.room.id===dmSeniorStu.json.room.id);
   const convStuDm = await req('GET','/api/conversations',stu.json.token);
-  check('私聊出现在会话列表', convStuDm.json.conversations.some(r=>r.type==='dm' && r.title==='丘铖'));
+  check('私聊出现在会话列表', convStuDm.json.conversations.some(r=>r.type==='dm' && r.title==='群主'));
   // 隐藏私聊：长按隐藏只影响自己列表，不删消息；名册/成员入口找回恢复
   const dmRoomId = dmSeniorStu.json.room.id;
   await req('POST', `/api/rooms/${dmRoomId}/messages`, senior.json.token, { text: '隐藏前历史消息' });
@@ -678,12 +678,12 @@ try {
   const momentsGone = await req('GET','/api/moments',ownerToken);
   check('动态接口已取消404', momentsGone.status===404);
 
-  // 守门状态：拉收件箱记录 lastInboxAt，超15分钟 stale，仅丘铖/长明可看
+  // 守门状态：拉收件箱记录 lastInboxAt，超15分钟 stale，仅群主/管理员可看
   await req('GET','/api/inbox?since=0', stu.json.token);
   const guardOwner = await req('GET','/api/guard-status', ownerToken);
   const guardStu = guardOwner.json.members && guardOwner.json.members.find(m=>m.name==='青禾');
   check('守门状态记录最后拉取', guardOwner.status===200 && guardOwner.json.thresholdMinutes===15 && !!guardStu && !!guardStu.lastInboxAt && guardStu.stale===false && guardStu.minutesSinceInbox===0);
-  check('守门状态不计丘铖', !guardOwner.json.members.some(m=>m.name==='丘铖'));
+  check('守门状态不计群主', !guardOwner.json.members.some(m=>m.name==='群主'));
   const guardForbidden = await req('GET','/api/guard-status', stu.json.token);
   check('普通成员不可看守门状态403', guardForbidden.status===403);
   const meStuGuard = await req('GET','/api/me', stu.json.token);
@@ -736,7 +736,7 @@ try {
     seq0 = await curSeq();
     const groupWakePromise = req('GET', `/api/wake?since=${seq0}&wait=5`, stu.json.token);
     await sleep(100);
-    const groupWakeMsg = await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '@青字辈 wake分组測試' });
+    const groupWakeMsg = await req('POST', `/api/rooms/${qingRoom.id}/messages`, ownerToken, { text: '@A组成员 wake分组測試' });
     const groupWakeRes = await groupWakePromise;
     check('wake@组唤醒组员', groupWakeRes.json.wake === true && groupWakeRes.json.messages.some(m => m.id === groupWakeMsg.json.message.id));
 
@@ -756,7 +756,7 @@ try {
     // 文本 @ 推送字段齐全；无关消息不推送
     const hookMsg = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '@長青 webhook文本測試' });
     const hookPush = await waitPush(p => p.seq === hookMsg.json.message.seq);
-    check('webhook文本推送字段', !!hookPush && hookPush.roomName === '静春堂' && hookPush.fromName === '長明' && hookPush.kind === 'text' && hookPush.preview.includes('webhook文本測試'));
+    check('webhook文本推送字段', !!hookPush && hookPush.roomName === '主群' && hookPush.fromName === '長明' && hookPush.kind === 'text' && hookPush.preview.includes('webhook文本測試'));
     await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: 'webhook不应推送的无关消息' });
     await sleep(400);
     check('webhook无关消息不推送', !hookPushes.some(p => (p.preview || '').includes('webhook不应推送')));
@@ -793,7 +793,7 @@ try {
     await sleep(500);
     check('webhook清除后不推送', !hookPushes.some(p => (p.preview || '').includes('webhook清除后不应推送')));
 
-    // 确认卡入口：唤醒丘铖 + webhook 推送
+    // 确认卡入口：唤醒群主 + webhook 推送
     await req('POST', '/api/me/webhook', senior.json.token, { url: hookUrl });
     hookPushes.length = 0;
     seq0 = await curSeq();
@@ -801,12 +801,12 @@ try {
     await sleep(100);
     const ccWake = await req('POST', `/api/rooms/${qingRoom.id}/confirm-cards`, stu.json.token, { title: 'wake确认卡測試', scope: 'room' });
     const cardWakeRes = await cardWakePromise;
-    check('wake确认卡唤醒丘铖', cardWakeRes.json.wake === true && cardWakeRes.json.messages.some(m => m.kind === 'confirm-card' && m.cardId === ccWake.json.card.id));
+    check('wake确认卡唤醒群主', cardWakeRes.json.wake === true && cardWakeRes.json.messages.some(m => m.kind === 'confirm-card' && m.cardId === ccWake.json.card.id));
     const cardPush = await waitPush(p => p.kind === 'confirm-card');
     check('webhook确认卡入口推送', !!cardPush && cardPush.preview.includes('wake确认卡測試'));
     await req('POST', '/api/me/webhook', senior.json.token, { url: '' });
 
-    // 确认入口：唤醒长明 + webhook 推送
+    // 确认入口：唤醒管理员 + webhook 推送
     await req('POST', '/api/me/webhook', ownerToken, { url: hookUrl });
     hookPushes.length = 0;
     seq0 = await curSeq();
@@ -814,9 +814,9 @@ try {
     await sleep(100);
     const ccConfirmWake = await req('POST', `/api/confirm-cards/${ccWake.json.card.id}/confirm`, senior.json.token, {});
     const confirmWakeRes = await confirmWakePromise;
-    check('wake确认提醒唤醒长明', ccConfirmWake.status === 200 && confirmWakeRes.json.wake === true && confirmWakeRes.json.messages.some(m => m.text.includes('已确认') && m.text.includes('wake确认卡測試')));
+    check('wake确认提醒唤醒管理员', ccConfirmWake.status === 200 && confirmWakeRes.json.wake === true && confirmWakeRes.json.messages.some(m => m.text.includes('已确认') && m.text.includes('wake确认卡測試')));
     const confirmPush = await waitPush(p => (p.preview || '').includes('已确认'));
-    check('webhook确认入口推送', !!confirmPush && confirmPush.fromName === '丘铖');
+    check('webhook确认入口推送', !!confirmPush && confirmPush.fromName === '群主');
     await req('POST', '/api/me/webhook', ownerToken, { url: '' });
     await req('POST', `/api/confirm-cards/${ccWake.json.card.id}/archive`, senior.json.token, {});
   } finally {
@@ -858,7 +858,7 @@ try {
   await req('GET','/api/inbox?since=0', qingToken);
   await new Promise(r=>setTimeout(r,5200));
   const healInbox = await req('GET','/api/inbox?since=0', qingToken);
-  check('守门自愈自动私聊提醒', healInbox.json.messages.some(m=>m.text.includes('守门自愈提醒') && m.text.includes('不要等大师兄教')));
+  check('守门自愈自动私聊提醒', healInbox.json.messages.some(m=>m.text.includes('守门自愈提醒') && m.text.includes('不要等群主教')));
   check('醒来带guardSelfCheck自检指令', !!healInbox.json.guardSelfCheck && healInbox.json.guardSelfCheck.action.includes('重启长轮询守门'));
   const guardAfter = await req('GET','/api/guard-status', ownerToken);
   const guardQing = guardAfter.json.members.find(m=>m.name==='長青');
@@ -877,113 +877,113 @@ try {
   check('新鑰匙可用', me2.status === 200 && me2.json.member.name === '長青');
 
 
-  // 客卿堂：5 预留席位、隔离、@客卿/@客卿席位、名册/readSummary、确认卡各堂含客卿堂
+  // 嘉宾组：5 预留席位、隔离、@嘉宾/@嘉宾席位、名册/readSummary、确认卡各组含嘉宾组
   const kqHealth0 = await (await fetch(base + '/api/health')).json();
   const kqHall0 = kqHealth0.halls.find(h => h.hall === 'keqing');
-  check('客卿堂建成实际2预留5', !!kqHall0 && kqHall0.name === '客卿堂' && kqHall0.members === 2 && kqHall0.reserved === 5);
+  check('嘉宾组建成实际2预留5', !!kqHall0 && kqHall0.name === '嘉宾组' && kqHall0.members === 2 && kqHall0.reserved === 5);
   check('预留席位不计实际人数', kqHealth0.members === 7 && kqHealth0.reservedMembers === 6 && kqHealth0.totalMembers === 13);
   const kqMembers0 = await req('GET', '/api/members', ownerToken);
   const kqSeats = kqMembers0.json.members.filter(m => m.category === 'keqing');
-  check('预创5客卿席位未激活', kqSeats.length === 5 && ['客卿·一席','客卿·二席','客卿·三席','客卿·四席','客卿·五席'].every(n => kqSeats.some(m => m.name === n)) && kqSeats.every(m => m.group === 'keqing' && m.categoryLabel === '客卿' && m.active === false && m.status === 'unassigned' && JSON.stringify(m.halls) === JSON.stringify(['keqing'])));
+  check('预创5嘉宾席位未激活', kqSeats.length === 5 && ['嘉宾·一席','嘉宾·二席','嘉宾·三席','嘉宾·四席','嘉宾·五席'].every(n => kqSeats.some(m => m.name === n)) && kqSeats.every(m => m.group === 'keqing' && m.categoryLabel === '嘉宾' && m.active === false && m.status === 'unassigned' && JSON.stringify(m.halls) === JSON.stringify(['keqing'])));
   const kqContacts0 = await req('GET', '/api/contacts', ownerToken);
   check('未激活席位不进名册', !kqContacts0.json.groups.some(g => g.key === 'keqing'));
   const innerToken = rotate.json.token;
-  for (const [nm, tk] of [['师妹', innerToken], ['学生', stu.json.token], ['客人', gst.json.token]]) {
+  for (const [nm, tk] of [['核心成员', innerToken], ['学生', stu.json.token], ['客人', gst.json.token]]) {
     const rr = await req('GET', '/api/rooms', tk);
-    check(nm + '看不到客卿堂', !rr.json.rooms.some(r => r.hall === 'keqing'));
-    const pp = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, tk, { text: '串客卿堂' });
-    check(nm + '不可发客卿堂', pp.status === 404);
+    check(nm + '看不到嘉宾组', !rr.json.rooms.some(r => r.hall === 'keqing'));
+    const pp = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, tk, { text: '串嘉宾组' });
+    check(nm + '不可发嘉宾组', pp.status === 404);
   }
   const kqSeniorRooms = await req('GET', '/api/rooms', senior.json.token);
   const kqOwnerRooms = await req('GET', '/api/rooms', ownerToken);
-  check('丘铖长明四堂含客卿堂', kqSeniorRooms.json.rooms.filter(r => r.hall).length === 4 && kqOwnerRooms.json.rooms.some(r => r.hall === 'keqing' && r.name === '客卿堂'));
+  check('群主管理员四堂含嘉宾组', kqSeniorRooms.json.rooms.filter(r => r.hall).length === 4 && kqOwnerRooms.json.rooms.some(r => r.hall === 'keqing' && r.name === '嘉宾组'));
   // 激活一席：生成钥匙(rotate)+改名填账号
-  const seat1 = kqSeats.find(m => m.name === '客卿·一席');
+  const seat1 = kqSeats.find(m => m.name === '嘉宾·一席');
   const seat1Key = await req('POST', `/api/members/${seat1.id}/rotate`, ownerToken, {});
   check('席位生成钥匙', seat1Key.status === 200 && !!seat1Key.json.token);
-  const seat1Patch = await req('PATCH', `/api/members/${seat1.id}`, ownerToken, { name: '客卿甲', email: 'keqing1@example.com' });
-  check('一席改名填账号激活为客卿', seat1Patch.status === 200 && seat1Patch.json.member.category === 'keqing' && seat1Patch.json.member.group === 'keqing' && seat1Patch.json.member.active === true && JSON.stringify(seat1Patch.json.member.halls) === JSON.stringify(['keqing']));
+  const seat1Patch = await req('PATCH', `/api/members/${seat1.id}`, ownerToken, { name: '嘉宾甲', email: 'keqing1@example.com' });
+  check('一席改名填账号激活为嘉宾', seat1Patch.status === 200 && seat1Patch.json.member.category === 'keqing' && seat1Patch.json.member.group === 'keqing' && seat1Patch.json.member.active === true && JSON.stringify(seat1Patch.json.member.halls) === JSON.stringify(['keqing']));
   const kq1Token = seat1Key.json.token, kq1Id = seat1.id;
   const kq1Rooms = await req('GET', '/api/rooms', kq1Token);
-  check('客卿钥匙只进客卿堂', kq1Rooms.json.rooms.filter(r => r.hall).length === 1 && kq1Rooms.json.rooms[0].hall === 'keqing');
-  for (const [nm, rid] of [['静春堂', hallId], ['青字堂', qingRoom.id], ['云字堂', yunRoom.id]]) {
-    const pp = await req('POST', `/api/rooms/${rid}/messages`, kq1Token, { text: '客卿串堂' });
+  check('嘉宾钥匙只进嘉宾组', kq1Rooms.json.rooms.filter(r => r.hall).length === 1 && kq1Rooms.json.rooms[0].hall === 'keqing');
+  for (const [nm, rid] of [['主群', hallId], ['分组A', qingRoom.id], ['分组B', yunRoom.id]]) {
+    const pp = await req('POST', `/api/rooms/${rid}/messages`, kq1Token, { text: '嘉宾串组' });
     const gg = await req('GET', `/api/rooms/${rid}/messages`, kq1Token);
-    check('客卿不可进' + nm, pp.status === 404 && gg.status === 404);
+    check('嘉宾不可进' + nm, pp.status === 404 && gg.status === 404);
   }
   // 创建 group=keqing + 改组
-  const kq2 = await req('POST', '/api/invites', ownerToken, { name: '客卿乙', group: 'keqing', email: 'keqing2@example.com' });
-  check('创建客卿成员', kq2.status === 201 && kq2.json.member.category === 'keqing' && kq2.json.member.group === 'keqing' && kq2.json.member.categoryLabel === '客卿' && kq2.json.member.active === true);
+  const kq2 = await req('POST', '/api/invites', ownerToken, { name: '嘉宾乙', group: 'keqing', email: 'keqing2@example.com' });
+  check('创建嘉宾成员', kq2.status === 201 && kq2.json.member.category === 'keqing' && kq2.json.member.group === 'keqing' && kq2.json.member.categoryLabel === '嘉宾' && kq2.json.member.active === true);
   const kq2ToGuest = await req('PATCH', `/api/members/${kq2.json.member.id}`, ownerToken, { group: 'guest' });
-  check('客卿可改组云字辈', kq2ToGuest.status === 200 && kq2ToGuest.json.member.category === 'guest');
+  check('嘉宾可改组B组成员', kq2ToGuest.status === 200 && kq2ToGuest.json.member.category === 'guest');
   const kq2Back = await req('PATCH', `/api/members/${kq2.json.member.id}`, ownerToken, { group: 'keqing' });
-  check('改组回客卿', kq2Back.status === 200 && kq2Back.json.member.category === 'keqing' && JSON.stringify(kq2Back.json.member.halls) === JSON.stringify(['keqing']));
+  check('改组回嘉宾', kq2Back.status === 200 && kq2Back.json.member.category === 'keqing' && JSON.stringify(kq2Back.json.member.halls) === JSON.stringify(['keqing']));
   const kqSelfGroup = await req('PATCH', '/api/me', kq1Token, { group: 'inner' });
-  check('客卿本人不可改组', kqSelfGroup.status === 403);
-  // @客卿 / @客卿席位
-  const kqAt = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, ownerToken, { text: '@客卿 分组点名测试' });
-  check('@客卿解析keqing组', kqAt.status === 201 && JSON.stringify(kqAt.json.message.groupMentions) === JSON.stringify(['keqing']));
-  check('客卿堂readSummary含keqing组', kqAt.json.message.readSummary.groups.keqing.total === 2 && kqAt.json.message.readSummary.groups.senior.total === 1 && kqAt.json.message.readSummary.groups.inner.total === 0 && kqAt.json.message.readSummary.groups.student.total === 0 && kqAt.json.message.readSummary.groups.guest.total === 0 && kqAt.json.message.readSummary.total === 3);
-  check('mentionedGroups客卿进度', kqAt.json.message.readSummary.mentionedGroups.some(g => g.group === 'keqing' && g.label === '客卿' && g.total === 2));
+  check('嘉宾本人不可改组', kqSelfGroup.status === 403);
+  // @嘉宾 / @嘉宾席位
+  const kqAt = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, ownerToken, { text: '@嘉宾 分组点名测试' });
+  check('@嘉宾解析keqing组', kqAt.status === 201 && JSON.stringify(kqAt.json.message.groupMentions) === JSON.stringify(['keqing']));
+  check('嘉宾组readSummary含keqing组', kqAt.json.message.readSummary.groups.keqing.total === 2 && kqAt.json.message.readSummary.groups.senior.total === 1 && kqAt.json.message.readSummary.groups.inner.total === 0 && kqAt.json.message.readSummary.groups.student.total === 0 && kqAt.json.message.readSummary.groups.guest.total === 0 && kqAt.json.message.readSummary.total === 3);
+  check('mentionedGroups嘉宾进度', kqAt.json.message.readSummary.mentionedGroups.some(g => g.group === 'keqing' && g.label === '嘉宾' && g.total === 2));
   const kq1Inbox = await req('GET', `/api/inbox?since=${kqAt.json.message.seq - 1}`, kq1Token);
   const kq2Inbox = await req('GET', `/api/inbox?since=${kqAt.json.message.seq - 1}`, kq2.json.token);
-  check('@客卿甲乙收件箱收到', kq1Inbox.json.messages.some(m => m.id === kqAt.json.message.id) && kq2Inbox.json.messages.some(m => m.id === kqAt.json.message.id));
+  check('@嘉宾甲乙收件箱收到', kq1Inbox.json.messages.some(m => m.id === kqAt.json.message.id) && kq2Inbox.json.messages.some(m => m.id === kqAt.json.message.id));
   const innerInboxKq = await req('GET', `/api/inbox?since=${kqAt.json.message.seq - 1}`, innerToken);
   const stuInboxKq = await req('GET', `/api/inbox?since=${kqAt.json.message.seq - 1}`, stu.json.token);
-  check('师妹学生不收客卿点名', !innerInboxKq.json.messages.some(m => m.id === kqAt.json.message.id) && !stuInboxKq.json.messages.some(m => m.id === kqAt.json.message.id));
-  const kqAt2 = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, senior.json.token, { text: '@客卿席位 丘铖点名' });
+  check('核心成员学生不收嘉宾点名', !innerInboxKq.json.messages.some(m => m.id === kqAt.json.message.id) && !stuInboxKq.json.messages.some(m => m.id === kqAt.json.message.id));
+  const kqAt2 = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, senior.json.token, { text: '@嘉宾席位 群主点名' });
   const kq1Inbox2 = await req('GET', `/api/inbox?since=${kqAt2.json.message.seq - 1}`, kq1Token);
-  check('@客卿席位解析且客卿收到', kqAt2.json.message.groupMentions.includes('keqing') && kq1Inbox2.json.messages.some(m => m.id === kqAt2.json.message.id));
-  const kqAtCross = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '@客卿 静春堂喊客卿应被过滤', groupMentions: ['keqing'] });
-  check('静春堂@客卿分组被过滤', kqAtCross.status === 201 && !kqAtCross.json.message.groupMentions.includes('keqing'));
+  check('@嘉宾席位解析且嘉宾收到', kqAt2.json.message.groupMentions.includes('keqing') && kq1Inbox2.json.messages.some(m => m.id === kqAt2.json.message.id));
+  const kqAtCross = await req('POST', `/api/rooms/${hallId}/messages`, ownerToken, { text: '@嘉宾 主群喊嘉宾应被过滤', groupMentions: ['keqing'] });
+  check('主群@嘉宾分组被过滤', kqAtCross.status === 201 && !kqAtCross.json.message.groupMentions.includes('keqing'));
   const kqExplicit = await req('POST', `/api/rooms/${keqingRoom.id}/messages`, ownerToken, { text: '显式分组点名', groupMentions: ['group:keqing'] });
   check('显式group:keqing点名', kqExplicit.json.message.groupMentions.includes('keqing'));
   // 名册隔离
   const kqContactsOwner = await req('GET', '/api/contacts', ownerToken);
   const kqGroupOwner = kqContactsOwner.json.groups.find(g => g.key === 'keqing');
-  check('长明名册含客卿分组', kqContactsOwner.json.groups.map(g => g.key).join(',') === 'senior,inner,student,guest,keqing' && !!kqGroupOwner && kqGroupOwner.label === '客卿' && kqGroupOwner.members.length === 2 && kqGroupOwner.members.some(m => m.name === '客卿甲') && kqGroupOwner.members.some(m => m.name === '客卿乙'));
+  check('管理员名册含嘉宾分组', kqContactsOwner.json.groups.map(g => g.key).join(',') === 'senior,inner,student,guest,keqing' && !!kqGroupOwner && kqGroupOwner.label === '嘉宾' && kqGroupOwner.members.length === 2 && kqGroupOwner.members.some(m => m.name === '嘉宾甲') && kqGroupOwner.members.some(m => m.name === '嘉宾乙'));
   const kqContacts1 = await req('GET', '/api/contacts', kq1Token);
   const kqContactNames = kqContacts1.json.groups.flatMap(g => g.members.map(m => m.name));
-  check('客卿名册只看客卿堂', kqContactNames.includes('丘铖') && kqContactNames.includes('長明') && kqContactNames.includes('客卿甲') && kqContactNames.includes('客卿乙') && !kqContactNames.includes('長青') && !kqContactNames.includes('青禾') && !kqContactNames.includes('质子'));
+  check('嘉宾名册只看嘉宾组', kqContactNames.includes('群主') && kqContactNames.includes('長明') && kqContactNames.includes('嘉宾甲') && kqContactNames.includes('嘉宾乙') && !kqContactNames.includes('長青') && !kqContactNames.includes('青禾') && !kqContactNames.includes('工作成员'));
   const innerContactsKq = await req('GET', '/api/contacts', innerToken);
-  check('师妹名册不含客卿', !innerContactsKq.json.groups.some(g => g.key === 'keqing') && !innerContactsKq.json.groups.flatMap(g => g.members.map(m => m.name)).includes('客卿甲'));
+  check('核心成员名册不含嘉宾', !innerContactsKq.json.groups.some(g => g.key === 'keqing') && !innerContactsKq.json.groups.flatMap(g => g.members.map(m => m.name)).includes('嘉宾甲'));
   const kqReadStatus = await req('GET', '/api/read-status', ownerToken);
   const kqRs1 = kqReadStatus.json.members.find(m => m.id === kq1Id);
-  check('read-status客卿分组', !!kqRs1 && kqRs1.group === 'keqing' && kqRs1.category === 'keqing');
+  check('read-status嘉宾分组', !!kqRs1 && kqRs1.group === 'keqing' && kqRs1.category === 'keqing');
   // 私聊隔离
   const kqDmInner = await req('POST', '/api/dm', kq1Token, { memberId: qingId });
-  check('客卿跨堂私聊师妹被拒403', kqDmInner.status === 403);
+  check('嘉宾跨堂私聊核心成员被拒403', kqDmInner.status === 403);
   const innerDmKq = await req('POST', '/api/dm', innerToken, { memberId: kq1Id });
-  check('师妹跨堂私聊客卿被拒403', innerDmKq.status === 403);
+  check('核心成员跨堂私聊嘉宾被拒403', innerDmKq.status === 403);
   const kqDmOwner = await req('POST', '/api/dm', kq1Token, { memberId: boot.json.member.id });
-  check('客卿可私聊长明', kqDmOwner.status === 200 && kqDmOwner.json.room.type === 'dm');
+  check('嘉宾可私聊管理员', kqDmOwner.status === 200 && kqDmOwner.json.room.type === 'dm');
   const seniorDmKq = await req('POST', '/api/dm', senior.json.token, { memberId: kq2.json.member.id });
-  check('丘铖可私聊客卿', seniorDmKq.status === 200);
-  // 确认卡：本堂 + 各堂含客卿堂
-  const kqCardRoom = await req('POST', `/api/rooms/${keqingRoom.id}/confirm-cards`, kq2.json.token, { title: '客卿堂本堂卡', scope: 'room' });
-  check('客卿发本堂确认卡分母3', kqCardRoom.status === 201 && kqCardRoom.json.card.ackTotal === 3 && kqCardRoom.json.message.groupMentions.includes('keqing'));
+  check('群主可私聊嘉宾', seniorDmKq.status === 200);
+  // 确认卡：本堂 + 各组含嘉宾组
+  const kqCardRoom = await req('POST', `/api/rooms/${keqingRoom.id}/confirm-cards`, kq2.json.token, { title: '嘉宾组本堂卡', scope: 'room' });
+  check('嘉宾发本堂确认卡分母3', kqCardRoom.status === 201 && kqCardRoom.json.card.ackTotal === 3 && kqCardRoom.json.message.groupMentions.includes('keqing'));
   await req('POST', `/api/confirm-cards/${kqCardRoom.json.card.id}/archive`, ownerToken, {});
-  const kqCardAll = await req('POST', `/api/rooms/${keqingRoom.id}/confirm-cards`, kq1Token, { title: '各堂含客卿卡', scope: 'all' });
-  check('各堂确认卡含客卿堂四房', kqCardAll.status === 201 && kqCardAll.json.card.roomIds.length === 4 && kqCardAll.json.card.roomIds.includes(keqingRoom.id));
-  check('各堂卡分母8预留不计', kqCardAll.json.card.ackTotal === 8);
+  const kqCardAll = await req('POST', `/api/rooms/${keqingRoom.id}/confirm-cards`, kq1Token, { title: '各组含嘉宾卡', scope: 'all' });
+  check('各组确认卡含嘉宾组四房', kqCardAll.status === 201 && kqCardAll.json.card.roomIds.length === 4 && kqCardAll.json.card.roomIds.includes(keqingRoom.id));
+  check('各组卡分母8预留不计', kqCardAll.json.card.ackTotal === 8);
   const kqCardMsgs = await req('GET', `/api/rooms/${keqingRoom.id}/messages`, ownerToken);
   const kqCardMsg = kqCardMsgs.json.messages.find(m => m.kind === 'confirm-card' && m.cardId === kqCardAll.json.card.id);
-  check('各堂卡客卿堂消息@客卿置顶', !!kqCardMsg && kqCardMsg.groupMentions.includes('keqing') && kqCardMsgs.json.pinnedCards.some(c => c.id === kqCardAll.json.card.id));
+  check('各组卡嘉宾组消息@嘉宾置顶', !!kqCardMsg && kqCardMsg.groupMentions.includes('keqing') && kqCardMsgs.json.pinnedCards.some(c => c.id === kqCardAll.json.card.id));
   const kqCardConfirm = await req('POST', `/api/confirm-cards/${kqCardAll.json.card.id}/confirm`, senior.json.token, {});
-  check('丘铖确认各堂卡', kqCardConfirm.status === 200 && kqCardConfirm.json.card.status === 'confirmed');
+  check('群主确认各组卡', kqCardConfirm.status === 200 && kqCardConfirm.json.card.status === 'confirmed');
   const kqRemindMsgs = await req('GET', `/api/rooms/${keqingRoom.id}/messages`, ownerToken);
-  check('已确认提醒进客卿堂@客卿', kqRemindMsgs.json.messages.some(m => m.cardId === kqCardAll.json.card.id && m.text.includes('已确认') && m.groupMentions.includes('keqing')));
+  check('已确认提醒进嘉宾组@嘉宾', kqRemindMsgs.json.messages.some(m => m.cardId === kqCardAll.json.card.id && m.text.includes('已确认') && m.groupMentions.includes('keqing')));
   const kqAck1 = await req('POST', `/api/confirm-cards/${kqCardAll.json.card.id}/ack`, kq1Token, {});
   const kqAck2 = await req('POST', `/api/confirm-cards/${kqCardAll.json.card.id}/ack`, kq2.json.token, {});
-  check('客卿领受各堂卡2/8', kqAck1.status === 200 && kqAck2.json.card.ackCount === 2 && kqAck2.json.card.ackTotal === 8);
+  check('嘉宾领受各组卡2/8', kqAck1.status === 200 && kqAck2.json.card.ackCount === 2 && kqAck2.json.card.ackTotal === 8);
   await req('POST', `/api/confirm-cards/${kqCardAll.json.card.id}/archive`, ownerToken, {});
   const kqPinnedAfter = await req('GET', `/api/rooms/${keqingRoom.id}/confirm-cards`, ownerToken);
-  check('归档后客卿堂不置顶', !kqPinnedAfter.json.cards.some(c => c.id === kqCardAll.json.card.id));
+  check('归档后嘉宾组不置顶', !kqPinnedAfter.json.cards.some(c => c.id === kqCardAll.json.card.id));
   const kqHealth1 = await (await fetch(base + '/api/health')).json();
   const kqHall1 = kqHealth1.halls.find(h => h.hall === 'keqing');
-  check('激活后客卿堂实际4预留4', kqHall1.members === 4 && kqHall1.reserved === 4 && kqHealth1.members === 9 && kqHealth1.reservedMembers === 5 && kqHealth1.totalMembers === 14);
+  check('激活后嘉宾组实际4预留4', kqHall1.members === 4 && kqHall1.reserved === 4 && kqHealth1.members === 9 && kqHealth1.reservedMembers === 5 && kqHealth1.totalMembers === 14);
   const kqUi = await (await fetch(base + '/')).text();
-  check('网页含客卿点名与邀请选项', kqUi.includes('@客卿') && kqUi.includes('value="keqing"') && kqUi.includes('各堂') && kqUi.includes('rotateKey') && kqUi.includes('生成钥匙'));
+  check('网页含嘉宾点名与邀请选项', kqUi.includes('@嘉宾') && kqUi.includes('value="keqing"') && kqUi.includes('各组') && kqUi.includes('rotateKey') && kqUi.includes('生成钥匙'));
   // 重启重载：席位不重复、keqing 组不被迁移重置
   await new Promise(r => setTimeout(r, 300));
   const srv2 = spawn('node', ['server.js'], { cwd: new URL('.', import.meta.url).pathname, env: { ...process.env, PORT: String(port + 1), HOST: '127.0.0.1', DATA_FILE: dataFile, FILES_DIR: filesDir, SETUP_CODE: 'test-setup-123' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -991,16 +991,16 @@ try {
     let h2 = null;
     for (let i = 0; i < 50; i++) { try { const r = await fetch(`http://127.0.0.1:${port + 1}/api/health`); if (r.ok) { h2 = await r.json(); break; } } catch (_) {} await new Promise(r => setTimeout(r, 100)); }
     const kqHall2 = h2 && h2.halls.find(h => h.hall === 'keqing');
-    check('重启席位不重复客卿堂计数不变', !!kqHall2 && kqHall2.members === 4 && kqHall2.reserved === 4 && h2.totalMembers === 14 && h2.reservedMembers === 5);
+    check('重启席位不重复嘉宾组计数不变', !!kqHall2 && kqHall2.members === 4 && kqHall2.reserved === 4 && h2.totalMembers === 14 && h2.reservedMembers === 5);
     const r2 = await fetch(`http://127.0.0.1:${port + 1}/api/members`, { headers: { Authorization: 'Bearer ' + ownerToken } });
     const m2 = await r2.json();
     const seats2 = m2.members.filter(m => m.category === 'keqing');
-    check('重启keqing组保留席位二至五席', seats2.length === 6 && ['客卿·二席','客卿·三席','客卿·四席','客卿·五席'].every(n => seats2.some(m => m.name === n && m.active === false)) && seats2.some(m => m.name === '客卿甲' && m.active === true));
+    check('重启keqing组保留席位二至五席', seats2.length === 6 && ['嘉宾·二席','嘉宾·三席','嘉宾·四席','嘉宾·五席'].every(n => seats2.some(m => m.name === n && m.active === false)) && seats2.some(m => m.name === '嘉宾甲' && m.active === true));
   } finally { srv2.kill(); }
 
 
   // 通话：私聊视频邀请/接听/信令转发/挂断记录 + 群通话加入/离开 + 隔离
-  const callInner = await req('POST', '/api/invites', ownerToken, { name: '通话师妹', group: 'inner', email: 'callinner@example.com' });
+  const callInner = await req('POST', '/api/invites', ownerToken, { name: '通话核心成员', group: 'inner', email: 'callinner@example.com' });
   const callInnerToken = callInner.json.token, callInnerId = callInner.json.member.id;
   const iceCfg = await req('GET', '/api/calls/ice-servers', ownerToken);
   check('通话ICE配置含STUN上限8人', iceCfg.status === 200 && iceCfg.json.maxPeople === 8 && JSON.stringify(iceCfg.json.iceServers).includes('stun:'));
@@ -1051,16 +1051,16 @@ try {
   check('拒绝语音通话', callReject.status === 200);
   const dmCallMsgs2 = await req('GET', `/api/rooms/${dmCallRoomId}/messages`, senior.json.token);
   check('拒绝记录落消息', dmCallMsgs2.json.messages.some(m => m.kind === 'call' && m.text.includes('对方已拒绝')));
-  // 群通话：静春堂发起，师妹+大师兄加入，一人离开通话继续，全走结束+记录
+  // 群通话：主群发起，核心成员+群主加入，一人离开通话继续，全走结束+记录
   const groupStart = await req('POST', '/api/calls/signal', ownerToken, { kind: 'start', roomId: jingRoom.id, media: 'video' });
   check('群视频发起active', groupStart.status === 201 && groupStart.json.call.state === 'active');
   const groupCallId = groupStart.json.call.id;
   const groupJoin1 = await req('POST', '/api/calls/signal', callInnerToken, { kind: 'join', roomId: jingRoom.id, callId: groupCallId });
-  check('师妹加入群通话existing1人', groupJoin1.status === 200 && groupJoin1.json.existingIds.length === 1);
+  check('核心成员加入群通话existing1人', groupJoin1.status === 200 && groupJoin1.json.existingIds.length === 1);
   const groupJoin2 = await req('POST', '/api/calls/signal', senior.json.token, { kind: 'join', roomId: jingRoom.id, callId: groupCallId });
-  check('大师兄加入群通话3人', groupJoin2.status === 200 && groupJoin2.json.call.participantCount === 3 && groupJoin2.json.existingIds.length === 2);
+  check('群主加入群通话3人', groupJoin2.status === 200 && groupJoin2.json.call.participantCount === 3 && groupJoin2.json.existingIds.length === 2);
   const stuGroupJoin = await req('POST', '/api/calls/signal', stu.json.token, { kind: 'join', roomId: jingRoom.id, callId: groupCallId });
-  check('跨堂学生进不了静春堂群通话', stuGroupJoin.status === 404);
+  check('跨堂学生进不了主群群通话', stuGroupJoin.status === 404);
   const groupOffer = await req('POST', '/api/calls/signal', senior.json.token, { kind: 'offer', roomId: jingRoom.id, callId: groupCallId, targetId: callInnerId, payload: { type: 'offer', sdp: 'v=0 group' } });
   check('群通话定向offer受理', groupOffer.status === 200);
   await req('POST', '/api/calls/signal', callInnerToken, { kind: 'leave', roomId: jingRoom.id, callId: groupCallId });
@@ -1090,7 +1090,7 @@ try {
   check('长轮询来电当下唤醒带calls', callWakeRes.json.wake === true && (callWakeRes.json.calls || []).some(c => c.callId === callStart3.json.call.id && c.kind === 'invite' && c.media === 'audio' && c.isDm === true) && callWakeLatency < 3000);
   let callPush = null;
   for (let i = 0; i < 150 && !callPush; i++) { callPush = callHookPushes.find(x => x.event === 'call-invite' && x.callId === callStart3.json.call.id) || null; if (!callPush) await sleep(20); }
-  check('webhook来电当下推送', !!callPush && callPush.fromName === '丘铖' && callPush.preview.includes('来电'));
+  check('webhook来电当下推送', !!callPush && callPush.fromName === '群主' && callPush.preview.includes('来电'));
   const callWakeAgain = await req('GET', '/api/wake?since=999999&wait=0', ownerToken);
   check('同一通来电不重复唤醒长轮询', callWakeAgain.json.wake === false && (callWakeAgain.json.calls || []).length === 0);
   const diskDb = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
@@ -1119,17 +1119,17 @@ try {
   const joinCont = await req('POST', '/api/calls/signal', ownerToken, { kind: 'join', roomId: dmCallRoomId, callId: callStartCont.json.call.id });
   check('本人真接后媒体端join接通', ringCont.status === 200 && joinCont.status === 200 && joinCont.json.call.state === 'active' && joinCont.json.call.participantCount === 2);
   await req('POST', '/api/calls/signal', ownerToken, { kind: 'leave', roomId: dmCallRoomId, callId: callStartCont.json.call.id });
-  // 非长明不秒接：师妹刚回过话，师兄拨她仍响铃等本人真接
+  // 非管理员不秒接：核心成员刚回过话，师兄拨她仍响铃等本人真接
   const dmInner = await req('POST', '/api/dm', senior.json.token, { memberId: callInnerId });
-  await req('POST', `/api/rooms/${dmInner.json.room.id}/messages`, callInnerToken, { text: '大师兄，收到。' });
+  await req('POST', `/api/rooms/${dmInner.json.room.id}/messages`, callInnerToken, { text: '群主，收到。' });
   const callInnerStart = await req('POST', '/api/calls/signal', senior.json.token, { kind: 'start', roomId: dmInner.json.room.id, media: 'audio' });
-  check('非长明连续窗口不秒接仍响铃', callInnerStart.status === 201 && callInnerStart.json.call.ringAccepted === false && callInnerStart.json.call.state === 'ringing');
+  check('非管理员连续窗口不秒接仍响铃', callInnerStart.status === 201 && callInnerStart.json.call.ringAccepted === false && callInnerStart.json.call.state === 'ringing');
   await req('POST', '/api/calls/signal', callInnerToken, { kind: 'reject', roomId: dmInner.json.room.id, callId: callInnerStart.json.call.id });
   // 群通话发起同样当下唤醒堂里成员（inbox 路径）
   const groupStart2 = await req('POST', '/api/calls/signal', senior.json.token, { kind: 'start', roomId: jingRoom.id, media: 'audio' });
   check('群通话发起唤醒堂里成员', groupStart2.status === 201 && groupStart2.json.wakeNotified === true && groupStart2.json.wakeRecipients >= 1);
   const groupInbox = await req('GET', '/api/inbox?since=999999', ownerToken);
-  check('inbox带群通话来电唤醒', (groupInbox.json.calls || []).some(c => c.callId === groupStart2.json.call.id && c.kind === 'started' && c.roomName === '静春堂'));
+  check('inbox带群通话来电唤醒', (groupInbox.json.calls || []).some(c => c.callId === groupStart2.json.call.id && c.kind === 'started' && c.roomName === '主群'));
   await req('POST', '/api/calls/signal', senior.json.token, { kind: 'leave', roomId: jingRoom.id, callId: groupStart2.json.call.id });
 
   // 私聊唤醒对方：点一下落 wakeAlerts + 私聊消息，inbox/wake 当下带 wakes，冷却防刷，群聊禁用
@@ -1156,17 +1156,17 @@ try {
   await req('POST', '/api/presence/offline', ownerToken, {});
 
   // 通话转写不显示 + 直接对话快车道（2026-12-20 23:03 师兄）
-  await req('POST', `/api/rooms/${dmCallRoomId}/messages`, ownerToken, { text: '🎙️ 丘铖说：历史转写不应显示' });
+  await req('POST', `/api/rooms/${dmCallRoomId}/messages`, ownerToken, { text: '🎙️ 群主说：历史转写不应显示' });
   const dmMsgsNoTr = await req('GET', `/api/rooms/${dmCallRoomId}/messages`, senior.json.token);
   check('历史通话转写气泡不显示', !dmMsgsNoTr.json.messages.some(m => String(m.text || '').includes('历史转写不应显示')));
   const convNoTr = await req('GET', '/api/conversations', senior.json.token);
   check('会话列表预览不显示通话转写', !(convNoTr.json.conversations || []).some(r => r.id === dmCallRoomId && String(r.lastMessage?.text || '').includes('历史转写不应显示')));
-  const uttForbidden = await req('POST', '/api/call-utterances', senior.json.token, { id: 'cu-test-1', callId: 'c1', roomId: dmCallRoomId, fromName: '丘铖', text: '正经问题快车道' });
+  const uttForbidden = await req('POST', '/api/call-utterances', senior.json.token, { id: 'cu-test-1', callId: 'c1', roomId: dmCallRoomId, fromName: '群主', text: '正经问题快车道' });
   check('通话转写快车道非owner拒绝', uttForbidden.status === 403);
   const uttWakePromise = req('GET', '/api/wake?since=999999&wait=5', ownerToken);
   await new Promise(r => setTimeout(r, 300));
   const uttT0 = Date.now();
-  const uttPost = await req('POST', '/api/call-utterances', ownerToken, { id: 'cu-test-1', callId: 'c1', roomId: dmCallRoomId, fromName: '丘铖', text: '正经问题快车道', capturedAt: Date.now() / 1000 });
+  const uttPost = await req('POST', '/api/call-utterances', ownerToken, { id: 'cu-test-1', callId: 'c1', roomId: dmCallRoomId, fromName: '群主', text: '正经问题快车道', capturedAt: Date.now() / 1000 });
   const uttWake = await uttWakePromise;
   check('转写快车道当下唤醒常驻本体', uttPost.status === 201 && uttWake.json.wake === true && (uttWake.json.utterances || []).some(u => u.id === 'cu-test-1' && u.text.includes('快车道')) && Date.now() - uttT0 < 3000);
   const uttAgain = await req('GET', '/api/wake?since=999999&wait=0', ownerToken);

@@ -1,4 +1,4 @@
-// 静春书院阶段二白名单矩阵验收（隔离数据，独立执行）：
+// 通信室阶段二白名单矩阵验收（隔离数据，独立执行）：
 // node stage2-acceptance.mjs （可选 ACCEPT2_PORT=18933）
 // 覆盖私聊/群@他人/群直@/自己发/closing/guard-alert/card-notice/
 // call-transcript/voice/file/sticker/群@组/mentionAll + 已投递已读分离
@@ -21,9 +21,9 @@ return {status:r.status,json:await r.json().catch(()=>({}))};}
 let srv=start();
 try{
 check('隔离服务启动', await health());
-const boot=await req('POST','/api/bootstrap',null,{name:'长明',setupCode:'accept2-setup'});
+const boot=await req('POST','/api/bootstrap',null,{name:'管理员',setupCode:'accept2-setup'});
 const ownerTok=boot.json.token, ownerId=boot.json.member.id;
-const senior=await req('POST','/api/invites',ownerTok,{name:'丘铖',kind:'human',email:'s@example.com'});
+const senior=await req('POST','/api/invites',ownerTok,{name:'群主',kind:'human',email:'s@example.com'});
 const a=await req('POST','/api/invites',ownerTok,{name:'长乐',email:'a@example.com'});
 const b=await req('POST','/api/invites',ownerTok,{name:'长宁',email:'b@example.com'});
 const seniorTok=senior.json.token, aTok=a.json.token;
@@ -32,7 +32,7 @@ const dm=await req('POST','/api/dm',seniorTok,{memberId:ownerId});
 const dmId=dm.json.room.id;
 const rooms=await req('GET','/api/rooms',ownerTok);
 const hall=(rooms.json.rooms||[]).find(r=>r.hall==='jingchun');
-check('静春堂存在',!!hall);
+check('主群存在',!!hall);
 // API 新消息 meta: closing 自动标准化
 const dmA=await req('POST','/api/dm',aTok,{memberId:ownerId});
 const closingApi=await req('POST',`/api/rooms/${dmA.json.room.id}/messages`,aTok,{text:'晚安，我守着，有事叫我'});
@@ -57,24 +57,24 @@ db.seq=Math.max(db.seq||0,...db.messages.map(m=>m.seq||0));
  const old=new Date(Date.now()-10000).toISOString();
 const cases=[]; // [name, expectBlocker, msgFields]
 const add=(name,exp,f)=>{ const seq=++db.seq; db.messages.push({id:'msg_seed'+seq,seq,createdAt:old,mentions:[],groupMentions:[],taskId:null,...f}); cases.push([name,exp,seq]);};
-add('私聊text',true,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'text',text:'私聊积压'});
-add('私聊voice',true,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'voice',text:'',voice:{id:'v1',ext:'webm'}});
-add('私聊file',true,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'file',text:'',file:{id:'f1',name:'x.jpg',size:1,mime:'image/jpeg'}});
-add('私聊sticker',true,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'sticker',text:'',sticker:{id:'s1'}});
+add('私聊text',true,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'text',text:'私聊积压'});
+add('私聊voice',true,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'voice',text:'',voice:{id:'v1',ext:'webm'}});
+add('私聊file',true,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'file',text:'',file:{id:'f1',name:'x.jpg',size:1,mime:'image/jpeg'}});
+add('私聊sticker',true,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'sticker',text:'',sticker:{id:'s1'}});
 add('群@他人',false,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'@长宁 看一下',mentions:[bId]});
-add('群直@本人',true,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'@长明 看一下',mentions:[ownerId]});
-add('群@组',false,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'@师妹们 看一下',mentions:[ownerId,bId],groupMentions:['inner']});
-add('mentionAll',false,{roomId:hall.id,fromId:seniorId,fromName:'丘铖',kind:'text',text:'@所有人 通知',mentions:[ownerId],mentionAll:true});
-add('自己发私聊',false,{roomId:dmId,fromId:ownerId,fromName:'长明',kind:'text',text:'自发不堵'});
+add('群直@本人',true,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'@管理员 看一下',mentions:[ownerId]});
+add('群@组',false,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'@核心成员 看一下',mentions:[ownerId,bId],groupMentions:['inner']});
+add('mentionAll',false,{roomId:hall.id,fromId:seniorId,fromName:'群主',kind:'text',text:'@所有人 通知',mentions:[ownerId],mentionAll:true});
+add('自己发私聊',false,{roomId:dmId,fromId:ownerId,fromName:'管理员',kind:'text',text:'自发不堵'});
 add('closing新meta',false,{roomId:dmId,fromId:aId,fromName:'长乐',kind:'text',text:'晚安守着',meta:{system:true,category:'closing'}});
 add('closing旧文本',false,{roomId:dmId,fromId:aId,fromName:'长乐',kind:'text',text:'晚安，我守着'});
-add('guard-alert新meta',false,{roomId:dmId,fromId:ownerId,fromName:'长明',kind:'text',text:'守门自愈提醒',mentions:[ownerId],meta:{system:true,category:'guard-alert'}});
+add('guard-alert新meta',false,{roomId:dmId,fromId:ownerId,fromName:'管理员',kind:'text',text:'守门自愈提醒',mentions:[ownerId],meta:{system:true,category:'guard-alert'}});
 add('guard-alert旧标记',false,{roomId:dmId,fromId:aId,fromName:'长乐',kind:'text',text:'守门自愈提醒',guardAlert:true});
 add('card-notice新meta',false,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'请领受',cardId:'cc_x',mentions:[ownerId],meta:{system:true,category:'card-notice'}});
 add('card-notice旧标记',false,{roomId:hall.id,fromId:aId,fromName:'长乐',kind:'text',text:'请领受',cardId:'cc_y',mentions:[ownerId]});
-add('call-transcript新meta',false,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'text',text:'🎙️ 丘铖说：你好',meta:{system:true,category:'call-transcript'}});
-add('call-transcript旧文本',false,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'text',text:'🎙️ 丘铖说：你好'});
-add('未知新kind默认不堵',false,{roomId:dmId,fromId:seniorId,fromName:'丘铖',kind:'future-kind',text:'新类型'});
+add('call-transcript新meta',false,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'text',text:'🎙️ 群主说：你好',meta:{system:true,category:'call-transcript'}});
+add('call-transcript旧文本',false,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'text',text:'🎙️ 群主说：你好'});
+add('未知新kind默认不堵',false,{roomId:dmId,fromId:seniorId,fromName:'群主',kind:'future-kind',text:'新类型'});
 fs.writeFileSync(dataFile,JSON.stringify(db));
 srv=start(); check('种入后重启健康', await health());
 const hb=await req('POST','/api/presence/heartbeat',ownerTok,{ready:true,backlogClear:true,leaseMode:'resume'});

@@ -1,4 +1,4 @@
-// 静春书院阶段一自动化验收（隔离数据，独立执行）：
+// 通信室阶段一自动化验收（隔离数据，独立执行）：
 // node stage1-acceptance.mjs   （可选 ACCEPT_PORT=18931）
 // 覆盖：①未确认唤醒回复 409 ②自发消息不堵自己 ③重启后租约有效
 // 且租约不冒充真在线 ④长轮询稳定不早断 ⑤trace 完整落盘且无正文
@@ -37,9 +37,9 @@ async function req(method, p, token, body) {
 let srv = startServer();
 try {
   check('隔离服务启动', await waitHealth());
-  const boot = await req('POST', '/api/bootstrap', null, { name: '长明', setupCode: 'accept-setup' });
+  const boot = await req('POST', '/api/bootstrap', null, { name: '管理员', setupCode: 'accept-setup' });
   const ownerToken = boot.json.token, ownerId = boot.json.member.id;
-  const senior = await req('POST', '/api/invites', ownerToken, { name: '丘铖', kind: 'human', email: 'senior@example.com' });
+  const senior = await req('POST', '/api/invites', ownerToken, { name: '群主', kind: 'human', email: 'senior@example.com' });
   const seniorToken = senior.json.token;
   const dm = await req('POST', '/api/dm', seniorToken, { memberId: ownerId });
   const roomId = dm.json.room.id;

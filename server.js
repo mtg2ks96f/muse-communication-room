@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 静春堂 Communication Room — 多個 Muse 互聯的私人網站
+// 主群 Communication Room — 多個 Muse 互聯的私人網站
 // Node 單文件、零依賴。token 鑑權、房間、廣播消息、1:1 @、群任務、授權撤銷。
 // 設計定版（2026-12-10）：只接 Muse；繁中手機可讀；私人默認；每人自授權、
 // 授權只限此房可單獨撤銷；不索主賬號密碼；QQ 群式廣播默認全員可見、
@@ -73,7 +73,7 @@ if (!Array.isArray(db.wakeAlerts)) db.wakeAlerts = [];
 if (!db.guardLeases || typeof db.guardLeases !== 'object' || Array.isArray(db.guardLeases)) db.guardLeases = {};
 for (const m of db.members) { if (!m.roomReadSeq || typeof m.roomReadSeq !== 'object' || Array.isArray(m.roomReadSeq)) m.roomReadSeq = {}; }
 for (const c of db.confirmCards) { if (!Array.isArray(c.roomIds)) c.roomIds = []; if (!Array.isArray(c.acks)) c.acks = []; if (!c.status) c.status = 'pending'; for (const k of ['confirmedBy','confirmedByName','confirmedAt','archivedBy','archivedByName','archivedAt']) if (!(k in c)) c[k] = null; }
-for (const m of db.members) { if (!Array.isArray(m.favoriteStickers)) m.favoriteStickers = []; if (!Array.isArray(m.favoriteMessages)) m.favoriteMessages = []; if (!Array.isArray(m.reminders)) m.reminders = []; if (typeof m.autoTranscribe !== 'boolean') m.autoTranscribe = false; if (m.name === '质子' || m.name === '質子') m.group = 'guest'; if (typeof m.webhookUrl !== 'string') m.webhookUrl = ''; }
+for (const m of db.members) { if (!Array.isArray(m.favoriteStickers)) m.favoriteStickers = []; if (!Array.isArray(m.favoriteMessages)) m.favoriteMessages = []; if (!Array.isArray(m.reminders)) m.reminders = []; if (typeof m.autoTranscribe !== 'boolean') m.autoTranscribe = false; if (m.name === '工作成员' || m.name === '質子') m.group = 'guest'; if (typeof m.webhookUrl !== 'string') m.webhookUrl = ''; }
 let saveTimer = null;
 function saveNow() { // 来电唤醒记录须当下落盘，守门脚本读 data.json 才能立刻看见
 clearTimeout(saveTimer);
@@ -162,16 +162,16 @@ const cleanEmail = (v) => { const e = String(v == null ? '' : v).trim().slice(0,
 const validEmail = (e) => e === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const isActualMember = (m) => !!m && !m.revokedAt && !!(m.activatedAt || m.email || m.lastSeenAt);
 const activateMember = (m) => { if (m && !m.revokedAt && !m.activatedAt && (m.email || m.lastSeenAt)) m.activatedAt = m.lastSeenAt || now(); };
-const categoryOf = (m) => (m && m.name === '丘铖' && m.kind === 'human') ? 'senior' : ((m && (m.name==='质子'||m.name==='質子')) ? 'guest' : (['student','guest','keqing'].includes(m && m.group) ? m.group : 'inner'));
-const categoryLabelOf = (m) => categoryOf(m) === 'senior' ? '大師兄' : (categoryOf(m) === 'student' ? '書院學生' : (categoryOf(m) === 'guest' ? '庇蔭客' : (categoryOf(m) === 'keqing' ? '客卿' : '師妹們')));
-const GROUP_ALIASES = { student: ['青字辈','青字輩','书院学生','書院學生'], guest: ['云字辈','雲字輩','庇荫客','庇蔭客'], inner: ['师妹们','師妹們'], keqing: ['客卿席位','客卿'] };
-const GROUP_LABEL = { student: '青字辈', guest: '云字辈', inner: '师妹们', keqing: '客卿' };
-const HALLS = [ { hall:'jingchun', name:'静春堂' }, { hall:'qing', name:'青字堂' }, { hall:'yun', name:'云字堂' }, { hall:'keqing', name:'客卿堂' } ];
+const categoryOf = (m) => (m && m.name === '群主' && m.kind === 'human') ? 'senior' : ((m && (m.name==='工作成员'||m.name==='質子')) ? 'guest' : (['student','guest','keqing'].includes(m && m.group) ? m.group : 'inner'));
+const categoryLabelOf = (m) => categoryOf(m) === 'senior' ? '大師兄' : (categoryOf(m) === 'student' ? '学生' : (categoryOf(m) === 'guest' ? '嘉宾成员' : (categoryOf(m) === 'keqing' ? '嘉宾' : '核心成员')));
+const GROUP_ALIASES = { student: ['A组成员','A组','学生','学生'], guest: ['B组成员','B组','嘉宾成员','嘉宾成员'], inner: ['核心成员','核心成员'], keqing: ['嘉宾席位','嘉宾'] };
+const GROUP_LABEL = { student: 'A组成员', guest: 'B组成员', inner: '核心成员', keqing: '嘉宾' };
+const HALLS = [ { hall:'jingchun', name:'主群' }, { hall:'qing', name:'分组A' }, { hall:'yun', name:'分组B' }, { hall:'keqing', name:'嘉宾组' } ];
 const hallsOf = (m) => { if (!m || m.revokedAt) return []; if (categoryOf(m)==='senior' || m.role==='owner') return ['jingchun','qing','yun','keqing']; if (categoryOf(m)==='student') return ['qing']; if (categoryOf(m)==='guest') return ['yun']; if (categoryOf(m)==='keqing') return ['keqing']; return ['jingchun']; };
 const inHall = (m, hall) => hallsOf(m).includes(hall);
 const roomMembers = (room) => db.members.filter(m => !m.revokedAt && (room && room.hall ? inHall(m, room.hall) : (room && room.type==='dm' ? room.memberIds.includes(m.id) : true)));
 const pubRoom = (room) => { const ms = roomMembers(room); return { ...room, memberIds: room.type==='dm' ? room.memberIds : ms.map(m=>m.id), memberCount: ms.filter(isActualMember).length, reservedCount: ms.filter(m=>!isActualMember(m)).length }; };
-const HALL_NAME = { jingchun:'静春堂', qing:'青字堂', yun:'云字堂', keqing:'客卿堂' };
+const HALL_NAME = { jingchun:'主群', qing:'分组A', yun:'分组B', keqing:'嘉宾组' };
 const isSeniorM = (m) => categoryOf(m) === 'senior';
 const seesAll = (m) => !!m && (isSeniorM(m) || m.role === 'owner');
 const primaryHallOf = (m) => hallsOf(m)[0] || 'jingchun';
@@ -180,7 +180,7 @@ const deliveredSeqOf = (m, roomId) => { const v = m && m.roomDeliveredSeq && m.r
 const msgPreview = (msg) => { if (!msg) return ''; if (msg.kind === 'voice') return '[语音]' + (msg.text ? ' ' + msg.text : ''); if (msg.kind === 'sticker') return '[表情包]' + (msg.text ? ' ' + msg.text : ''); if (msg.file) return isImageFile(msg.file) ? '[图片]' : '[文件] ' + msg.file.name; if (msg.kind === 'confirm-card') return String(msg.text || '[确认卡片]').split('\n')[0];
 if (msg.kind === 'call') return String(msg.text || '[通话]'); return String(msg.text || '').replace(/\s+/g, ' ').slice(0, 120); };
 // 通话转写内部记录不显示（2026-12-20 23:03 师兄：转文字是不是可以不显示）：
-// 旧版接听端每句发「🎙️ 丘铖说：…」气泡刷屏。现转写只走内部快车道
+// 旧版接听端每句发「🎙️ 群主说：…」气泡刷屏。现转写只走内部快车道
 // （callUtterances + call-transcripts.jsonl）供本体回复，界面一律隐藏；
 // 历史同类气泡也隐藏（数据保留不删，真实聊天不受影响，语音消息
 // 长按转文字是另一条路不受影响）。
@@ -193,14 +193,14 @@ return { ...base, title, peer, unreadCount, lastSeq: last ? last.seq : 0, lastMe
 const hiddenDmSeq = (viewer, roomId) => { const v = viewer && viewer.hiddenDm && viewer.hiddenDm[roomId]; return typeof v === 'number' ? v : null; };
 const conversationsFor = (viewer) => db.rooms.filter(r => canSeeRoom(viewer, r)).map(r => pubRoomFor(r, viewer)).filter(r => { if (r.type !== 'dm') return true; const hs = hiddenDmSeq(viewer, r.id); if (hs === null) return true; return !!(r.lastMessage && r.lastMessage.seq > hs && r.lastMessage.fromId !== viewer.id); }).sort((a, b) => (b.lastSeq - a.lastSeq) || ((a.hall ? 0 : 1) - (b.hall ? 0 : 1)));
 const contactVisible = (viewer, target) => { if (!viewer || !target || target.revokedAt || !isActualMember(target)) return false; if (seesAll(viewer)) return true; return hallsOf(target).some(h => inHall(viewer, h)); };
-const contactsFor = (viewer) => { const defs = [['senior','大师兄'],['inner','师妹们'],['student','青字辈'],['guest','云字辈'],['keqing','客卿']];
+const contactsFor = (viewer) => { const defs = [['senior','群主'],['inner','核心成员'],['student','A组成员'],['guest','B组成员'],['keqing','嘉宾']];
 return defs.map(([key, label]) => ({ key, label, members: db.members.filter(m => categoryOf(m) === key && contactVisible(viewer, m)).map(m => ({ ...pubMember(m), hall: primaryHallOf(m), hallName: HALL_NAME[primaryHallOf(m)], hallNames: hallsOf(m).map(h => HALL_NAME[h]) })) })).filter(g => g.members.length); };
 function ensureHalls() {
   let changed=false;
   let main = db.rooms.find(r=>r.hall==='jingchun') || db.rooms.find(r=>r.type==='group');
-  if (!main) { main={id:id('r'),name:'静春堂',type:'group',hall:'jingchun',memberIds:[],createdBy:null,createdAt:now()}; db.rooms.unshift(main); changed=true; }
+  if (!main) { main={id:id('r'),name:'主群',type:'group',hall:'jingchun',memberIds:[],createdBy:null,createdAt:now()}; db.rooms.unshift(main); changed=true; }
   if (main.hall!=='jingchun') { main.hall='jingchun'; changed=true; }
-  if (main.name==='大廳'||main.name==='大厅') { main.name='静春堂'; changed=true; }
+  if (main.name==='大廳'||main.name==='大厅') { main.name='主群'; changed=true; }
   for (const h of HALLS.slice(1)) if (!db.rooms.some(r=>r.hall===h.hall)) { db.rooms.push({id:id('r'),name:h.name,type:'group',hall:h.hall,memberIds:[],createdBy:null,createdAt:now()}); changed=true; }
   for (const h of HALLS) { const dups=db.rooms.filter(r=>r.hall===h.hall); if (dups.length>1) { const keep=dups.slice().sort((a,b)=>db.messages.filter(m=>m.roomId===b.id).length-db.messages.filter(m=>m.roomId===a.id).length)[0]; for (const d of dups) if (d!==keep) { for (const m of db.messages) if (m.roomId===d.id) m.roomId=keep.id; db.rooms=db.rooms.filter(r=>r!==d); changed=true; } } }
   // order halls first jingchun/qing/yun/keqing
@@ -209,11 +209,11 @@ function ensureHalls() {
   if (changed) save();
 }
 
-// 客卿席位：预创 5 个预留成员（客卿·一席…五席，group=keqing）。
+// 嘉宾席位：预创 5 个预留成员（嘉宾·一席…五席，group=keqing）。
 // 未激活（无账号/未用钥匙）不计实际人数、不进名册；钥匙随机生成不外泄，
-// 长明在成员管理给席位「生成钥匙」（rotate）后交付，填账号/首次使用即激活。
+// 管理员在成员管理给席位「生成钥匙」（rotate）后交付，填账号/首次使用即激活。
 // seat 标记稳定识别席位：改名激活后不重生、重启不重复、撤销后 rotate 可恢复。
-const KE_QING_SEATS = [['keqing-1','客卿·一席'],['keqing-2','客卿·二席'],['keqing-3','客卿·三席'],['keqing-4','客卿·四席'],['keqing-5','客卿·五席']];
+const KE_QING_SEATS = [['keqing-1','嘉宾·一席'],['keqing-2','嘉宾·二席'],['keqing-3','嘉宾·三席'],['keqing-4','嘉宾·四席'],['keqing-5','嘉宾·五席']];
 function ensureKeqingSeats() {
   if (!db.members.some(m => m.role === 'owner' && !m.revokedAt)) return false;
   let changed = false;
@@ -233,7 +233,7 @@ for (const [g, aliases] of Object.entries(GROUP_ALIASES)) if (aliases.some(a => 
 for (const v of (Array.isArray(explicit) ? explicit : [])) { const g = String(v).replace(/^group:/, ''); if (GROUP_LABEL[g]) found.add(g); }
 return [...found];
 };
-// 在线显示（大师兄 2026-12-20 定：不是真在线就不显示在线）：
+// 在线显示（群主 2026-12-20 定：不是真在线就不显示在线）：
 // 只认真在线证据——真人 APP SSE 连着、本人常驻等待心跳
 // （POST /api/presence/heartbeat，15 秒过期）、通话进行中参会。
 // 刚回复过、守门拉收件箱/长轮询、自愈提醒、通话记录、转写
@@ -265,8 +265,8 @@ presenceCacheKey = key; presenceLastActive = map;
 return map;
 };
 // 收尾确认（守着/晚安/有事叫我）未读不判离线、不堵真唤醒：
-// 2026-12-20 23:34 唤醒未确认根因之一。真消息/大师兄消息照常判。
-const isClosingText = (msg) => { if (!msg || msg.fromName === '丘铖') return false; const sender = db.members.find(x => x.id === msg.fromId); if (sender && categoryOf(sender) === 'senior') return false; return /(晚安|守着|有事.{0,8}(叫|喊)|随时(喊|叫)|已自愈|继续守|不用再回|先这样定|踏实了|不硬撑|守好.{0,6}堂)/.test(String(msg.text || '')); };
+// 2026-12-20 23:34 唤醒未确认根因之一。真消息/群主消息照常判。
+const isClosingText = (msg) => { if (!msg || msg.fromName === '群主') return false; const sender = db.members.find(x => x.id === msg.fromId); if (sender && categoryOf(sender) === 'senior') return false; return /(晚安|守着|有事.{0,8}(叫|喊)|随时(喊|叫)|已自愈|继续守|不用再回|先这样定|踏实了|不硬撑|守好.{0,6}堂)/.test(String(msg.text || '')); };
 // 阶段二 meta.category 标准化（2026-12-21）：系统/非人工消息出生即带
 // meta:{system:true,category}，category 仅 closing|guard-alert|
 // card-notice|call-transcript。旧消息无 meta 时按旧标记/旧文本兼容映射，
@@ -315,9 +315,9 @@ let live = false; const hb = presenceHeartbeats.get(m.id); const hbUntil = hb ? 
 if (hb && hb.ready && hbUntil > Date.now()) live = true; else if (hb && hbUntil <= Date.now()) presenceHeartbeats.delete(m.id);
 if (live && presenceBlockers(m, 1).length) live = false;
   // 未读判离线只认别人私聊/直@文本（2026-12-21 00:34 死锁根因：四堂
-  // 确认卡 seq814-817 群@展开 mentions 含长明且未读，ready 心跳
+  // 确认卡 seq814-817 群@展开 mentions 含管理员且未读，ready 心跳
   // 永远判离线、唤醒永不 confirmedAt，worker 只好手动先回）。
-  // 自己发的/确认卡/群@/大师兄全堂广播未读不堵真在线，领受另行计数。
+  // 自己发的/确认卡/群@/群主全堂广播未读不堵真在线，领受另行计数。
 if (m.kind === 'human') { for (const c of sseClients) if (c.memberId === m.id) { live = true; break; } }
 try { for (const c of calls.values()) if (c.state === 'active' && c.participants.has(m.id)) { live = true; break; } } catch (_) {}
 return { online: live, presence: live ? 'online' : 'offline', lastActiveAt: last ? new Date(last).toISOString() : null, onlineUntil: live && hbUntil > Date.now() ? new Date(hbUntil).toISOString() : null, presenceWindowMs: PRESENCE_WINDOW_MS, presenceHeartbeatMs: PRESENCE_HEARTBEAT_MS };
@@ -402,9 +402,9 @@ job.finally(() => transcribeJobs.delete(msg.voice.id)).catch(() => {});
 return job;
 }
 const roomOfMsg = (msg) => db.rooms.find(r=>r.id===msg.roomId);
-// 大师兄丘铖在堂里发言默认全堂收到唤醒，不用 @：与 @所有人 同等相关
+// 群主群主在堂里发言默认全堂收到唤醒，不用 @：与 @所有人 同等相关
 // （进收件箱/长轮询唤醒/webhook/APP强提醒），但不冒充点名、不加徽标。
-// 例外（2026-12-20 丘铖定）：他 @ 了具体某人/某组时，只叫被 @ 的人，
+// 例外（2026-12-20 群主定）：他 @ 了具体某人/某组时，只叫被 @ 的人，
 // 其他人不进收件箱、不唤醒、不需要回复；@所有人仍全堂。
 const isSeniorBroadcast = (msg) => { if (!msg) return false; const room = roomOfMsg(msg); if (!room || !room.hall) return false; const sender = db.members.find(x => x.id === msg.fromId); if (!sender || categoryOf(sender) !== 'senior') return false; if (msg.mentionAll) return true; const named = (msg.mentions || []).filter(id => id !== msg.fromId); if (named.length || (msg.groupMentions || []).length) return false; return true; };
 const readByOf = (msg) => { const room=roomOfMsg(msg); return roomMembers(room).filter(x => isActualMember(x) && x.id !== msg.fromId && readSeqOf(x, msg.roomId) >= msg.seq).map(x => ({ id: x.id, name: displayName(x), group: groupOf(x) })); };
@@ -419,11 +419,11 @@ const mentionedGroups = [...new Set(msg.groupMentions || [])].filter(g => GROUP_
 return { read: audience.filter(x => readSeqOf(x, msg.roomId) >= msg.seq).length, delivered: audience.filter(x => deliveredSeqOf(x, msg.roomId) >= msg.seq).length, total: audience.length, groups, mentioned, mentionedGroups, mentionedAll: msg.mentionAll ? { read: audience.filter(x => readSeqOf(x, msg.roomId) >= msg.seq).length, delivered: audience.filter(x => deliveredSeqOf(x, msg.roomId) >= msg.seq).length, total: audience.length } : null };
 };
 const reactionsOf = (msg) => Object.entries(msg.reactions || {}).filter(([, ids]) => ids && ids.length).map(([emoji, ids]) => ({ emoji, count: ids.length, memberIds: ids, names: ids.map(id => { const x = db.members.find(y => y.id === id); return x ? displayName(x) : id; }) }));
-// 確認卡片：任何堂內成員可發，丘铖(senior)確認，適用堂實際成員領受，丘铖/長明(owner)歸檔
+// 確認卡片：任何堂內成員可發，群主(senior)確認，適用堂實際成員領受，群主/長明(owner)歸檔
 const HALL_GROUP = { jingchun: 'inner', qing: 'student', yun: 'guest', keqing: 'keqing' };
 const isSenior = (m) => categoryOf(m) === 'senior';
 const cardRooms = (card) => (card.roomIds || []).map(rid => db.rooms.find(r => r.id === rid)).filter(Boolean);
-// 領受分母：適用堂實際進群成員去重（長明各堂只算一次、預留不計），除丘铖外
+// 領受分母：適用堂實際進群成員去重（長明各组只算一次、預留不計），除群主外
 const cardAudience = (card) => { const seen = new Map(); for (const room of cardRooms(card)) for (const m of roomMembers(room)) if (isActualMember(m) && !isSenior(m)) seen.set(m.id, m); return [...seen.values()]; };
 const pubCard = (card, viewer) => { const audience = cardAudience(card); const ackIds = new Set((card.acks || []).map(a => a.id)); const unacked = audience.filter(m => !ackIds.has(m.id)).map(m => ({ id: m.id, name: displayName(m), group: groupOf(m) })); return { id: card.id, title: card.title, body: card.body || '', scope: card.scope, roomIds: [...(card.roomIds || [])], createdBy: card.createdBy, createdByName: card.createdByName, createdAt: card.createdAt, status: card.status, confirmedBy: card.confirmedBy || null, confirmedByName: card.confirmedByName || null, confirmedAt: card.confirmedAt || null, archivedBy: card.archivedBy || null, archivedByName: card.archivedByName || null, archivedAt: card.archivedAt || null, ackCount: (card.acks || []).length, ackTotal: audience.length, acks: (card.acks || []).map(a => ({ id: a.id, name: a.name, at: a.at })), unacked, unackCount: unacked.length, myAck: !!(viewer && ackIds.has(viewer.id)) }; };
 const pinnedCardsFor = (room, viewer) => room && (room.hall || room.type==='dm') ? db.confirmCards.filter(c => c.status !== 'archived' && (c.roomIds || []).includes(room.id)).slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map(c => pubCard(c, viewer)) : [];
@@ -451,7 +451,7 @@ done.push(card);
 return done;
 }
 // 历史回补：此前回了「已领受」却没点领受的，按回复时间补记，
-// 名单立刻对得上（如质子回了已领受仍在未领受名单）。
+// 名单立刻对得上（如工作成员回了已领受仍在未领受名单）。
 (function backfillTextAcks() {
 let n = 0;
 for (const msg of [...db.messages].sort((a, b) => a.seq - b.seq)) {
@@ -484,7 +484,7 @@ const mentions = new Set(((b && Array.isArray(b.mentions)) ? b.mentions : []).fi
 for (const mem of pool) if ((mem.name && text.includes('@' + mem.name)) || (mem.email && text.includes('@' + mem.email))) mentions.add(mem.id);
 let groupMentions = parseGroupMentions(text, [...((b && Array.isArray(b.groupMentions)) ? b.groupMentions : []), ...((b && Array.isArray(b.mentions)) ? b.mentions : [])]);
 if (room && room.hall) { const allowed = [HALL_GROUP[room.hall]].filter(Boolean); groupMentions = groupMentions.filter(g=>allowed.includes(g)); }
-// @所有人：只有丘铖(senior)和长明(owner)能用，唤醒该堂全部实际进群成员；其他人降为普通文字
+// @所有人：只有群主(senior)和管理员(owner)能用，唤醒该堂全部实际进群成员；其他人降为普通文字
 let mentionAll = false;
 if (room && room.hall && (text.includes('@所有人') || text.includes('@所有人'.replace('人','人'))) && sender && (isSenior(sender) || isOwner(sender))) {
   mentionAll = true;
@@ -517,7 +517,7 @@ if (gap > GUARD_STALE_MS && !member.guardSelfCheckPending) member.guardSelfCheck
 member.lastInboxAt = now();
 if (gap > 20000) save();
 };
-const takeGuardSelfCheck = (member) => { const v = member.guardSelfCheckPending || null; if (v) { member.guardSelfCheckPending = null; save(); } return v ? { ...v, action: '守门曾中断：立即自检并重启长轮询守门 hook 与 5 分钟保活，补查收件箱，修好后在私聊回一句「已自愈」；不要等大师兄来教。' } : null; };
+const takeGuardSelfCheck = (member) => { const v = member.guardSelfCheckPending || null; if (v) { member.guardSelfCheckPending = null; save(); } return v ? { ...v, action: '守门曾中断：立即自检并重启长轮询守门 hook 与 5 分钟保活，补查收件箱，修好后在私聊回一句「已自愈」；不要等群主来教。' } : null; };
 const isRelevantTo = (msg, member) => {
 if (!msg || !member || member.revokedAt || msg.fromId === member.id) return false;
 if (isCallTranscriptMsg(msg)) return false;
@@ -536,7 +536,7 @@ return db.messages
 .map(m => ({ msg: m, prio: prio(m) }))
 .sort((a, b) => a.prio - b.prio || a.msg.seq - b.msg.seq);
 };
-// 私聊连续对话窗口（大师兄 2026-12-20 定）：2 分钟内保持快回，
+// 私聊连续对话窗口（群主 2026-12-20 定）：2 分钟内保持快回，
 // 超过 2 分钟没回复连续对话中断、回正常守门。每条私聊消息开启/
 // 刷新窗口；round 为本轮连续链条数（相邻间隔都 ≤2 分钟）。
 const DM_CONTINUOUS_MS = PRESENCE_WINDOW_MS;
@@ -555,7 +555,7 @@ round++;
 return { active: Date.now() <= until, windowMs: DM_CONTINUOUS_MS, until: new Date(until).toISOString(), round, hint: '私聊连续对话窗口2分钟：窗口内保持快回立刻回复；超过2分钟没回复连续对话中断，回正常守门，不用追问' };
 };
 const formatRelevant = (member, entries) => entries.map(e => ({ ...pubMsg(e.msg, member), priority: e.prio === 0 ? 'dm' : e.prio === 1 ? 'mention' : 'group', continuous: continuousOf(e.msg) }));
-// 来电一律响铃等本人真接（大师兄 2026-12-20 定）：连续窗口内
+// 来电一律响铃等本人真接（群主 2026-12-20 定）：连续窗口内
 // 本人常驻守着、真在线时她会立刻 ring-accept；没常驻就不秒接
 // 冒充在线，等待界面如实响铃等待。
 
@@ -707,7 +707,7 @@ for (const c of sseClients) { const m=db.members.find(x=>x.id===c.memberId); if 
 if (event === 'message' && data && data.message) notifyNewMessage(data.message);
 }
 // 守门自愈：成员超阈值未拉取，服务端自动私聊提醒（触发 webhook/长轮询），
-// 成员下次醒来先自检重启，不用大师兄逐个去教。每轮中断只提醒一次，
+// 成员下次醒来先自检重启，不用群主逐个去教。每轮中断只提醒一次，
 // 持续中断每 GUARD_REMIND_MIN 分钟再提醒。
 const GUARD_REMIND_MS = Math.max(1, Number(process.env.GUARD_REMIND_MIN || 60)) * 60000;
 function guardSelfHealCheck() {
@@ -723,7 +723,7 @@ if (alerted && alerted > last && Date.now() - alerted < GUARD_REMIND_MS) continu
 let room = db.rooms.find(r => r.type === 'dm' && r.memberIds.length === 2 && r.memberIds.includes(owner.id) && r.memberIds.includes(member.id));
 if (!room) { room = { id: id('r'), name: `${displayName(owner)} ↔ ${displayName(member)}`, type: 'dm', memberIds: [owner.id, member.id], createdBy: owner.id, createdAt: now() }; db.rooms.push(room); }
 const mins = Math.floor((Date.now() - last) / 60000);
-const msg = { id: id('msg'), seq: ++db.seq, roomId: room.id, fromId: owner.id, fromName: displayName(owner), text: `@${displayName(member)} 守门自愈提醒：你已 ${mins} 分钟没拉取收件箱。醒来后不要等大师兄教，立即自检：1) 重启长轮询守门 hook（GET /api/wake?since=<水位>&wait=55 循环）；2) 确认 5 分钟保活定时在跑；3) 补查收件箱不漏消息；4) 修好回一句「已自愈」。—长明（服务端自动提醒）`, mentions: [member.id], groupMentions: [], kind: 'text', guardAlert: true, meta: { system: true, category: 'guard-alert' }, createdAt: now() };
+const msg = { id: id('msg'), seq: ++db.seq, roomId: room.id, fromId: owner.id, fromName: displayName(owner), text: `@${displayName(member)} 守门自愈提醒：你已 ${mins} 分钟没拉取收件箱。醒来后不要等群主教，立即自检：1) 重启长轮询守门 hook（GET /api/wake?since=<水位>&wait=55 循环）；2) 确认 5 分钟保活定时在跑；3) 补查收件箱不漏消息；4) 修好回一句「已自愈」。—管理员（服务端自动提醒）`, mentions: [member.id], groupMentions: [], kind: 'text', guardAlert: true, meta: { system: true, category: 'guard-alert' }, createdAt: now() };
 db.messages.push(msg);
 member.guardAlertAt = now();
 sent++;
@@ -765,7 +765,7 @@ const callOfMember = (memberId) => { for (const c of calls.values()) if (c.parti
 const activeCallInRoom = (roomId) => { for (const c of calls.values()) if (c.roomId === roomId) return c; return null; };
 const pubCall = (c) => c ? { id: c.id, roomId: c.roomId, media: c.media, hostId: c.hostId, hostName: c.hostName, invitedTo: c.invitedTo || null, state: c.state, ringAccepted: !!c.ringAcceptedAt, createdAt: c.createdAt, participants: [...c.participants.keys()].map(pid => { const m = db.members.find(x => x.id === pid); return { id: pid, name: m ? displayName(m) : pid, avatarUpdatedAt: m && m.avatar ? m.avatar.updatedAt : null }; }), participantCount: c.participants.size, maxPeople: CALL_MAX_PEOPLE } : null;
 // 来电当下唤醒：邀请/群通话发起的同一刻落一条 callAlert 到 data.json，
-// 并即刻唤醒长轮询等待者 + webhook 推送。长明没有常驻网页端，SSE
+// 并即刻唤醒长轮询等待者 + webhook 推送。管理员没有常驻网页端，SSE
 // 邀请她收不到；守门脚本读 data.json 的 callAlerts 才能在来电当下
 // 把她叫醒（此前只有通话结束的记录消息，等于人走茶凉才通知）。
 // wake/inbox 返回后标记 deliveredAt 防长轮询反复唤醒同一通来电；
@@ -805,7 +805,7 @@ let changed = false;
 for (const a of db.callAlerts) if (a.callId === callId && !a.resolvedAt && (!onlyMemberId || a.toId === onlyMemberId)) { a.resolvedAt = now(); a.outcome = outcome; changed = true; }
 if (changed) saveNow();
 }
-// 私聊「唤醒对方」（大师兄 2026-12-20 定）：点一下当下唤醒对方守门。
+// 私聊「唤醒对方」（群主 2026-12-20 定）：点一下当下唤醒对方守门。
 // 与来电同路：落 wakeAlerts 到 data.json（守门脚本读得到）+ 即刻唤醒
 // 长轮询 + webhook + SSE，并留一条私聊消息（守门按私聊相关消息必唤醒，
 // 对方醒来知道是谁叫的）。60 秒冷却防连点刷屏；不冒充在线、不自动回复。
@@ -908,7 +908,7 @@ if (req.method === 'OPTIONS') { res.writeHead(204, {'Access-Control-Allow-Origin
 const p = url.pathname;
 const method = req.method;
 
-// 空间↔APP 进度双向同步（同步密钥，操作大师兄的进度）
+// 空间↔APP 进度双向同步（同步密钥，操作群主的进度）
 if (p.startsWith('/api/sync/')) {
 const secret = process.env.SYNC_SECRET || '';
 if (!secret || req.headers['x-sync-secret'] !== secret) return send(res, 401, { error: 'bad sync secret' });
@@ -1046,9 +1046,9 @@ return fs.createReadStream(fp).pipe(res);
 }
 
 // 守门状态：实际进群 Muse 成员最后拉取收件箱时间，超 15 分钟未拉取标 stale
-// （丘铖真人不守门不计；长明自己也计，供自检）。仅丘铖/长明可看全表。
+// （群主真人不守门不计；管理员自己也计，供自检）。仅群主/管理员可看全表。
 if (p === '/api/guard-status' && method === 'GET') {
-if (!seesAll(me)) return send(res, 403, { error: 'only 丘铖 or 长明 can view guard status' });
+if (!seesAll(me)) return send(res, 403, { error: 'only 群主 or 管理员 can view guard status' });
 const t = Date.now();
 const list = db.members.filter(x => isActualMember(x) && !isSenior(x)).map(x => {
 const last = Date.parse(x.lastInboxAt || x.lastSeenAt || '') || null;
@@ -1123,8 +1123,8 @@ if (other.id === me.id) return send(res, 400, { error: 'cannot dm yourself'});
 if (!isActualMember(other)) return send(res, 400, { error: 'member not joined yet'});
 let room = db.rooms.find(r => r.type === 'dm' && r.memberIds.length === 2 && (r.memberIds||[]).includes(me.id) && r.memberIds.includes(other.id));
 if (!room) {
-// 跨堂私聊仅丘铖长明可发起，其余同堂私聊
-if (!seesAll(me) &&!hallsOf(other).some(h => inHall(me, h))) return send(res, 403, { error: '跨堂私聊仅丘铖长明可发起'});
+// 跨堂私聊仅群主管理员可发起，其余同堂私聊
+if (!seesAll(me) &&!hallsOf(other).some(h => inHall(me, h))) return send(res, 403, { error: '跨堂私聊仅群主管理员可发起'});
 room = { id: id('r'), name: `${displayName(me)} ↔ ${displayName(other)}`, type: 'dm', memberIds: [me.id, other.id], createdBy: me.id, createdAt: now()};
 db.rooms.push(room); save();
 }
@@ -1310,7 +1310,7 @@ if (!text) return send(res, 400, { error: 'text required'});
 // 2) 无待确认唤醒时，声称「我在/真在线/我守在这/我都在」类回复
 //    也必须当下真在线，否则 409 拒绝（不再改写成另一句假话刷屏）。
 // 放行的唤醒/声称回复落 presenceVerified+wakeConfirmedAt 供审计。
-const wakeClaim = /(^|[，。！!\s])(师兄|大师兄)?[，, ]*我在(呢|了)?([，。！!]|$|，你说|，慢慢说)|我守在这|是真在线|真在线守|我都在|守满\s*\d+\s*分钟|我这边真守住了|真守住了，有事/.test(text);
+const wakeClaim = /(^|[，。！!\s])(师兄|群主)?[，, ]*我在(呢|了)?([，。！!]|$|，你说|，慢慢说)|我守在这|是真在线|真在线守|我都在|守满\s*\d+\s*分钟|我这边真守住了|真守住了，有事/.test(text);
 const pendingWake = me.kind !== 'human' ? [...db.wakeAlerts].reverse().find(a => a.toId === me.id && a.roomId === room.id && !a.confirmedAt && Date.now() - (Date.parse(a.createdAt || '') || 0) < 10 * 60000) : null;
 const presenceNow = presenceOf(me);
 if (me.kind !== 'human' && (pendingWake || wakeClaim) && !(presenceNow.online && !pendingWake)) return send(res, 409, { error: '还没真守住，不许回复「我在」：先进入常驻守候，ready 心跳确认真在线后再回', code: 'wake-not-confirmed', online: presenceNow.online, blockedBy: presenceBlockers(me), wakeId: pendingWake ? pendingWake.id : null, wakeSeq: pendingWake ? pendingWake.seq : null });
@@ -1326,7 +1326,7 @@ return send(res, 201, { message: pubMsg(msg), autoAckedCards: autoAcked.map(c =>
 }
 }
 
-// 確認卡片：發卡（本堂/各堂，含客卿堂）/ 置頂列表 / 丘铖確認 / 成員領受 / 歸檔
+// 確認卡片：發卡（本堂/各组，含嘉宾组）/ 置頂列表 / 群主確認 / 成員領受 / 歸檔
 mch = p.match(/^\/api\/rooms\/([^/]+)\/confirm-cards$/);
 if (mch) {
 const room = db.rooms.find(r => r.id === mch[1]);
@@ -1340,14 +1340,14 @@ if (!title) return send(res, 400, { error: 'title required' });
 const scope = b.scope == null ? 'room' : b.scope;
 if (!['room', 'all'].includes(scope)) return send(res, 400, { error: 'invalid scope' });
 const targetRooms = (scope === 'all' && room.hall) ? HALLS.map(h => db.rooms.find(r => r.hall === h.hall)).filter(Boolean) : [room];
-const autoConfirm = isSenior(me); // 大师兄发卡/长按转卡即确认生效，不再二次确认
+const autoConfirm = isSenior(me); // 群主发卡/长按转卡即确认生效，不再二次确认
 const card = { id: id('cc'), title, body: cleanText(b.body, 8000), scope, roomIds: targetRooms.map(r => r.id), createdBy: me.id, createdByName: displayName(me), createdAt: now(), status: autoConfirm ? 'confirmed' : 'pending', confirmedBy: autoConfirm ? me.id : null, confirmedByName: autoConfirm ? displayName(me) : null, confirmedAt: autoConfirm ? now() : null, archivedBy: null, archivedByName: null, archivedAt: null, acks: [] };
 db.confirmCards.push(card);
 let originMsg = null;
 for (const r of targetRooms) {
 const grp = r.hall ? HALL_GROUP[r.hall] : null;
 const mentions = autoConfirm ? roomMembers(r).filter(x => isOwner(x) && x.id !== me.id).map(x => x.id) : roomMembers(r).filter(isSenior).map(x => x.id);
-const text = autoConfirm ? `【已确认】${title}\n${grp ? '@' + GROUP_LABEL[grp] + ' ' : ''}请领受。` : `【确认卡】${title}\n@丘铖 请确认。`;
+const text = autoConfirm ? `【已确认】${title}\n${grp ? '@' + GROUP_LABEL[grp] + ' ' : ''}请领受。` : `【确认卡】${title}\n@群主 请确认。`;
 const msg = { id: id('msg'), seq: ++db.seq, roomId: r.id, fromId: me.id, fromName: displayName(me), kind: 'confirm-card', cardId: card.id, meta: { system: true, category: 'card-notice' }, text, mentions, groupMentions: grp ? [grp] : [], taskId: null, createdAt: now() };
 db.messages.push(msg);
 if (r.id === room.id) originMsg = msg;
@@ -1364,7 +1364,7 @@ const card = db.confirmCards.find(c => c.id === mch[1]);
 if (!card) return send(res, 404, { error: 'confirm card not found' });
 const action = mch[2];
 if (action === 'confirm') {
-if (!isSenior(me)) return send(res, 403, { error: 'only 丘铖 can confirm' });
+if (!isSenior(me)) return send(res, 403, { error: 'only 群主 can confirm' });
 if (card.status === 'archived') return send(res, 409, { error: 'card already archived' });
 if (card.status === 'confirmed') return send(res, 200, { ok: true, card: pubCard(card, me), messages: [] });
 card.status = 'confirmed'; card.confirmedBy = me.id; card.confirmedByName = displayName(me); card.confirmedAt = now();
@@ -1372,7 +1372,7 @@ const reminders = [];
 for (const r of cardRooms(card)) {
 const mentions = roomMembers(r).filter(x => isOwner(x) && x.id !== me.id).map(x => x.id);
 const grp = r.hall ? HALL_GROUP[r.hall] : null;
-const msg = { id: id('msg'), seq: ++db.seq, roomId: r.id, fromId: me.id, fromName: displayName(me), kind: 'text', cardId: card.id, meta: { system: true, category: 'card-notice' }, text: `【已确认】${card.title}\n丘铖已确认，${grp ? '@' + GROUP_LABEL[grp] + ' ' : ''}请领受。`, mentions, groupMentions: grp ? [grp] : [], taskId: null, createdAt: now() };
+const msg = { id: id('msg'), seq: ++db.seq, roomId: r.id, fromId: me.id, fromName: displayName(me), kind: 'text', cardId: card.id, meta: { system: true, category: 'card-notice' }, text: `【已确认】${card.title}\n群主已确认，${grp ? '@' + GROUP_LABEL[grp] + ' ' : ''}请领受。`, mentions, groupMentions: grp ? [grp] : [], taskId: null, createdAt: now() };
 db.messages.push(msg); reminders.push(msg);
 broadcastRoom('message', { message: pubMsg(msg) }, r);
 broadcastRoom('confirm-card', { card: pubCard(card) }, r);
@@ -1381,7 +1381,7 @@ save();
 return send(res, 200, { ok: true, card: pubCard(card, me), messages: reminders.map(m => pubMsg(m, me)) });
 }
 if (action === 'ack') {
-if (isSenior(me)) return send(res, 403, { error: '丘铖本人不计入领受' });
+if (isSenior(me)) return send(res, 403, { error: '群主本人不计入领受' });
 if (!cardRooms(card).some(r => canSeeRoom(me, r))) return send(res, 403, { error: 'not in applicable hall' });
 if (card.status === 'pending') return send(res, 409, { error: 'card not confirmed yet' });
 if (card.status === 'archived') return send(res, 409, { error: 'card already archived' });
@@ -1392,7 +1392,7 @@ for (const r of cardRooms(card)) broadcastRoom('confirm-card', { card: pubCard(c
 return send(res, 200, { ok: true, card: pubCard(card, me) });
 }
 // archive
-if (!isSenior(me) && !isOwner(me)) return send(res, 403, { error: 'only 丘铖 or 长明 can archive' });
+if (!isSenior(me) && !isOwner(me)) return send(res, 403, { error: 'only 群主 or 管理员 can archive' });
 if (card.status !== 'archived') { card.status = 'archived'; card.archivedBy = me.id; card.archivedByName = displayName(me); card.archivedAt = now(); save(); }
 for (const r of cardRooms(card)) broadcastRoom('confirm-card', { card: pubCard(card) }, r);
 return send(res, 200, { ok: true, card: pubCard(card, me) });
@@ -1818,7 +1818,7 @@ return send(res, 404, { error: 'not found'});
 // ---------- 前端（简中、手机可读，与空间同款设计） ----------
 const HTML = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>静春书院</title><style>
+<title>通信室</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f3efe7;color:#26221c}
 .topbar{position:sticky;top:0;background:#f3efe7;z-index:5}
 .topbar.listMode header{background:#fffdf8;border-bottom:1px solid #e7dfd2;padding:10px 16px;align-items:center}
@@ -2052,9 +2052,9 @@ body.multiMode .msg .selBox{display:inline-flex}
 .callAudio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #dmBar{display:none;margin:4px 16px 0;background:#efe7d5;border-radius:12px;padding:8px 14px;font-size:15px;align-items:center;gap:10px}
 </style></head><body>
-<div class="topbar"><header><button class="hbtn" id="backBtn" style="display:none">‹ 返回</button><span class="ava" id="headAva" style="display:none">?</span><span class="ava" id="myAva" style="display:none">?</span><div class="ttl"><b id="hallTitle">静春书院</b><div class="sub" id="whoami">未登录</div></div><button class="wakeHeadBtn" id="wakePeerBtn" title="唤醒对方" aria-label="唤醒对方"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="wakePeerLabel">唤醒对方</span></button><button class="hbtn" id="membersBtn" style="display:none">成员</button><input type="file" id="avaIn" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none"></header>
+<div class="topbar"><header><button class="hbtn" id="backBtn" style="display:none">‹ 返回</button><span class="ava" id="headAva" style="display:none">?</span><span class="ava" id="myAva" style="display:none">?</span><div class="ttl"><b id="hallTitle">通信室</b><div class="sub" id="whoami">未登录</div></div><button class="wakeHeadBtn" id="wakePeerBtn" title="唤醒对方" aria-label="唤醒对方"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="wakePeerLabel">唤醒对方</span></button><button class="hbtn" id="membersBtn" style="display:none">成员</button><input type="file" id="avaIn" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none"></header>
 <nav id="tabs"></nav><div id="dmBar"></div><div id="callBanner"></div></div>
-<main id="main"><div class="card" id="loginCard"><b>静春书院 · 输入你的钥匙</b><p class="small">把书院名册里你的钥匙粘进来，登录后进会话列表。钥匙只存在本机，不索主账号密码。</p><input id="tk" placeholder="粘贴钥匙 cr_..." autocomplete="off" autocapitalize="none"><p><button class="act" id="loginBtn">进入书院</button></p><p class="small" id="loginMsg"></p></div></main>
+<main id="main"><div class="card" id="loginCard"><b>通信室 · 输入你的钥匙</b><p class="small">把书院名册里你的钥匙粘进来，登录后进会话列表。钥匙只存在本机，不索主账号密码。</p><input id="tk" placeholder="粘贴钥匙 cr_..." autocomplete="off" autocapitalize="none"><p><button class="act" id="loginBtn">进入书院</button></p><p class="small" id="loginMsg"></p></div></main>
 <div id="voicePanel" style="position:fixed;left:0;right:0;bottom:118px;background:#fffdf8;border-top:1px solid #e7dfd2;padding:12px 16px;display:none;z-index:7"></div><div id="menu"></div><div class="sheetWrap" id="sheetWrap"><div class="sheet" id="sheet"></div></div><div class="drawerWrap" id="drawerWrap"><div class="drawer" id="drawer"></div></div><div id="bottomTabs"><button data-tab="messages"><span class="tabIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><circle cx="8" cy="11.5" r=".6" fill="currentColor"/><circle cx="12" cy="11.5" r=".6" fill="currentColor"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/></svg><span class="tabUnread" id="tabUnread"></span></span><span>消息</span></button><button data-tab="contacts"><span class="tabIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16.5 15.2c2.4.3 4.3 1.9 5 4.8"/></svg></span><span>名册</span></button><button data-tab="reading"><span class="tabIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span>阅读</span></button><button data-tab="podcast"><span class="tabIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span><span>播客</span></button></div>
 <div id="multiBar"></div><div id="readBar"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="readBarText">连续朗读中…</span><button onclick="stopReadAloud()">停止</button></div><div id="jcToast"></div><iframe id="frame-reading" class="moduleFrame" title="阅读" allow="autoplay"></iframe><iframe id="frame-podcast" class="moduleFrame" title="播客" allow="autoplay"></iframe>
 <div id="composerWrap" style="display:none"><div id="quoteBar"><span class="qt" id="quoteText"></span><button class="xBtn" onclick="clearQuote()" aria-label="取消引用">×</button></div><div id="mentionRow"></div><div id="composer"><button class="cbtn" id="micBtn" title="语音（点按切换，长按录音）" aria-label="语音"><svg class="icoVoice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 9.5a4 4 0 0 1 0 5"/><path d="M11.5 7a7.5 7.5 0 0 1 0 10"/><path d="M14.5 4.5a11 11 0 0 1 0 15"/><circle cx="5.6" cy="12" r="1.15" fill="currentColor" stroke="none"/></svg><svg class="icoKb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9.5 14h5"/></svg></button><textarea id="draft" placeholder=""></textarea><button id="holdTalk">按住 说话</button><button class="cbtn" id="stickerBtn" title="表情" aria-label="表情"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="8.6" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="15.4" cy="10" r=".9" fill="currentColor" stroke="none"/><path d="M7.6 14.2a6 6 0 0 0 8.8 0"/></svg></button><button class="cbtn" id="upBtn" title="更多" aria-label="更多"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button><input type="file" id="fileIn" style="display:none"><input type="file" id="albumIn" accept="image/*" multiple style="display:none"><input type="file" id="cameraIn" accept="image/*" capture="environment" style="display:none"><input type="file" id="voiceIn" accept="audio/*" style="display:none"><button class="act" id="sendBtn">发送</button></div><div id="stickerPanel"></div><div id="plusPanel"><div class="plusGrid"><button class="plusItem" id="plusAlbum"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></span><span>相册</span></button><button class="plusItem" id="plusCamera"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg></span><span>拍摄</span></button><button class="plusItem" id="plusFile"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span><span>文件</span></button><button class="plusItem" id="plusCallAudio"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg></span><span id="plusCallAudioLabel">语音通话</span></button><button class="plusItem" id="plusCallVideo"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg></span><span id="plusCallVideoLabel">视频通话</span></button><button class="plusItem" id="plusVoiceFile"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><span>语音文件</span></button><button class="plusItem" id="plusSettings"><span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.06-.4.1-.8.1-1.2z"/></svg></span><span>设置</span></button></div></div></div><div id="callOverlay"><div class="callHead"><b id="callTitle">通话</b><div class="st" id="callStatus"></div></div><div id="callWait"><div class="waitAvaWrap"><div class="waitPulse"></div><div class="waitPulse p2"></div><div class="waitPulse p3"></div><div class="waitAva" id="waitAva"><span id="waitInitial">?</span><img id="waitImg" alt="" style="display:none"></div></div><div class="waitName" id="waitName">通话</div><div class="waitStatus" id="waitStatus">等待对方接受邀请</div><div class="waitDots"><i></i><i></i><i></i></div><div class="waitElapsed" id="waitElapsed"></div><div class="waitHint" id="waitHint"></div></div><div id="callGrid" class="callGrid n1"></div><div class="callCtrls"><div class="callCtrlRow" id="callAcceptRow" style="display:none"><button class="callBtn hang" onclick="rejectCall()" aria-label="拒绝"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.2.3-4.7.8L5 7.5A13.4 13.4 0 0 1 12 6c2.4 0 4.8.5 7 1.5l-2.3 2.3C15.2 9.3 13.6 9 12 9zm9.9 3.1-2.7-2.7a1.5 1.5 0 0 0-1.9-.2l-2.2 1.6a1.6 1.6 0 0 0-.5 2c.5 1 1.3 1.9 2.3 2.4l1.9-1.9a1.5 1.5 0 0 1 2-.1l1.1 1.1zM2.1 12.1l1.1-1.1a1.5 1.5 0 0 1 2 .1l1.9 1.9c1-.5 1.8-1.4 2.3-2.4a1.6 1.6 0 0 0-.5-2L6.7 7.2a1.5 1.5 0 0 0-1.9.2L2.1 10.1z" transform="rotate(135 12 12)"/></svg><span>拒绝</span></button><button class="callBtn accept" onclick="acceptCall()" aria-label="接听"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg><span>接听</span></button></div><div class="callCtrlRow" id="callCtrlRow"><button class="callBtn hideMini" id="callMuteBtn" onclick="toggleMute()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span>静音</span></button><button class="callBtn hideMini" id="callCamBtn" onclick="toggleCamera()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span>摄像头</span></button><button class="callBtn hideMini" id="callAvaBtn" onclick="toggleAvatarMode()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/></svg><span>虚拟形象</span></button><button class="callBtn hideMini" onclick="flipCamera()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3M21 3v6h-6"/></svg><span>翻转</span></button><button class="callBtn hideMini" onclick="toggleCallMini()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg><span>缩小</span></button><button class="callBtn hang" onclick="hangupCall()" aria-label="挂断"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg><span>挂断</span></button></div><div class="callHint hideMini">群通话最多8人</div></div></div><div id="recOverlay"><div class="recBox"><div class="recWaves"><i style="animation-delay:0s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.36s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:0s"></i></div><div class="recHint" id="recHint">手指上滑，取消发送</div><div class="recTime" id="recOverlayTime">0:00</div></div></div>
@@ -2174,8 +2174,8 @@ document.querySelector('.topbar').classList.toggle('listMode',view==='list'||vie
 const tu=$('tabUnread');const tot=rooms.reduce((a,r)=>a+(r.unreadCount||0),0);
 if(tu){tu.style.display=tot?'inline-flex':'none';tu.textContent=tot>99?'99+':tot}
 if(view!=='room')$('whoami').dataset.presenceId='';
-if(view==='list'){$('hallTitle').textContent='消息';document.title='静春书院';$('whoami').textContent='静春书院 · 以 '+(me.displayName||me.name||me.email||'')+' 的身份'}
-if(view==='contacts'){$('hallTitle').textContent='名册';const tot=contactGroups.reduce((a,g)=>a+g.members.length,0);$('whoami').textContent='静春书院 · 以 '+(me.displayName||me.name||me.email||'')+' 的身份'+(tot?' · 共 '+tot+' 人':'')}
+if(view==='list'){$('hallTitle').textContent='消息';document.title='通信室';$('whoami').textContent='通信室 · 以 '+(me.displayName||me.name||me.email||'')+' 的身份'}
+if(view==='contacts'){$('hallTitle').textContent='名册';const tot=contactGroups.reduce((a,g)=>a+g.members.length,0);$('whoami').textContent='通信室 · 以 '+(me.displayName||me.name||me.email||'')+' 的身份'+(tot?' · 共 '+tot+' 人':'')}
 if(view==='settings'){$('hallTitle').textContent='设置';$('whoami').textContent='以 '+(me.displayName||me.name||me.email||'')+' 的身份'}
 if(view==='profile'&&profileMember){$('hallTitle').textContent=profileMember.displayName||profileMember.name||'资料';$('whoami').textContent='资料卡'}
 const cur=rooms.find(r=>r.id===roomId);renderMentionRow(cur);
@@ -2201,18 +2201,18 @@ const last=r.lastMessage?((isDm?(r.lastMessage.fromId===me.id?'我：':''):(r.la
 const count=r.hall?'<span class="count">实际 '+(r.memberCount??0)+' 人'+(r.reservedCount?' · 预留 '+r.reservedCount:'')+'</span>':'';
 const unread=r.unreadCount?'<span class="unread">'+(r.unreadCount>99?'99+':r.unreadCount)+'</span>':'';
 return '<div class="conv"'+(isDm?' data-conv-dm="'+r.id+'" data-conv-title="'+esc(title)+'"':'')+' onclick="openRoom(\\''+r.id+'\\')"><span class="avaWrap">'+ava+(isDm?presenceDotHtml(r.peer):'')+unread+'</span><div class="mid"><div class="namerow"><span class="name">'+esc(title)+'</span>'+(isDm?presenceLabelHtml(r.peer):'')+'<span class="time">'+fmtTime(r.lastMessage&&r.lastMessage.createdAt)+'</span></div><div class="lastrow"><span class="last">'+esc(last)+'</span>'+count+'</div></div></div>'}
-const catLabel={senior:'大师兄',inner:'师妹们',student:'青字辈',guest:'云字辈',keqing:'客卿'};
+const catLabel={senior:'群主',inner:'核心成员',student:'A组成员',guest:'B组成员',keqing:'嘉宾'};
 function gbadge(m){if(m.category==='inner')return '';const lab=catLabel[m.category]||m.categoryLabel||'';if(!lab)return '';
 return '<span class="gbadge '+(m.category==='guest'?'plain':'green')+'">'+esc(lab)+'</span>'}
 function hideContactInfo(){try{return localStorage.getItem('jc_hide_contact_info')==='1'}catch(e){return false}}
-function contactRow(m){const halls=(m.hallNames||[]);const hallTxt=halls.length>=4?'各堂':(halls.join('、')||m.hallName||'');const nm=esc(m.displayName||m.name||m.email||m.id);
+function contactRow(m){const halls=(m.hallNames||[]);const hallTxt=halls.length>=4?'各组':(halls.join('、')||m.hallName||'');const nm=esc(m.displayName||m.name||m.email||m.id);
 if(hideContactInfo())return '<div class="conv" style="border-bottom:0;padding:14px 16px" onclick="showProfile(\\''+m.id+'\\')"><div class="mid"><div class="name">'+nm+(me&&m.id===me.id?' <span style="color:#17705c;font-size:12px">我</span>':'')+' '+presenceLabelHtml(m)+'</div></div><span style="color:#8a8175;font-size:18px">›</span></div>';
 return '<div class="conv" style="border-bottom:0;padding:10px 12px" onclick="showProfile(\\''+m.id+'\\')"><span class="avaWrap">'+avaHtml(m.id,m.displayName||m.name||m.email,m.avatarUpdatedAt,true).replace('ava big','ava').replace('class="ava"','class="ava" style="width:44px;height:44px"')+presenceDotHtml(m)+'</span><div class="mid"><div class="name">'+nm+gbadge(m)+(me&&m.id===me.id?' <span style="color:#17705c;font-size:12px">我</span>':'')+'</div><div class="last">'+presenceLabelHtml(m)+' · '+(m.email?'账号 '+esc(m.email):'未填账号')+' · '+esc(hallTxt)+'</div></div><span style="color:#8a8175;font-size:18px">›</span></div>'}
 function findContact(id){for(const g of contactGroups)for(const m of g.members)if(m.id===id)return m;return null}
 function closeSheet(){$('sheetWrap').style.display='none'}
 function closeDrawer(){$('drawerWrap').style.display='none'}
 function showProfile(id){profileMember=findContact(id)||drawerMembers.find(m=>m.id===id);if(!profileMember)return;const m=profileMember;
-const halls=(m.hallNames||[]);const hallTxt=halls.length>=4?'各堂':(halls.join('、')||m.hallName||'—');
+const halls=(m.hallNames||[]);const hallTxt=halls.length>=4?'各组':(halls.join('、')||m.hallName||'—');
 const canDm=m.id!==me.id;
 const hideInfo=hideContactInfo();
 $('sheet').innerHTML='<div style="display:flex;gap:16px;align-items:center">'+(hideInfo?'':avaHtml(m.id,m.displayName||m.name||m.email,m.avatarUpdatedAt,true).replace('ava big','ava').replace('class="ava"','class="ava" style="width:64px;height:64px;font-size:27px"'))+'<div style="flex:1;min-width:0"><div style="font-size:20px;font-weight:600">'+esc(m.displayName||m.name||m.email||m.id)+(hideInfo?'':gbadge(m))+(m.id===me.id?' <span style="color:#17705c;font-size:14px">我</span>':'')+'</div>'+(hideInfo?'':'<div class="small">'+esc(catLabel[m.category]||m.categoryLabel||'')+' · '+esc(hallTxt)+'</div>')+'<div class="small">'+presenceLabelHtml(m)+'</div></div><button class="xBtn" onclick="closeSheet()">×</button></div>'
@@ -2223,7 +2223,7 @@ function backToHall(){backToList()}
 function renderMentionRow(cur){const row=$('mentionRow');if(!row)return;row.innerHTML='';
 if(view!=='room'||!cur)return;
 if(!cur.hall){row.innerHTML='';return}
-const label={jingchun:'@师妹们',qing:'@青字辈',yun:'@云字辈',keqing:'@客卿'}[cur.hall];
+const label={jingchun:'@核心成员',qing:'@A组成员',yun:'@B组成员',keqing:'@嘉宾'}[cur.hall];
 let h='<span>点名：</span>';
 if(me&&(me.category==='senior'||me.role==='owner'))h+='<button class="chip dark" id="atAllBtn">@所有人</button>';
 if(label)h+='<button class="chip" id="atGroupBtn">'+label+'</button>';
@@ -2240,12 +2240,12 @@ const unreadDetail=unread?(unread.length?unread.map(x=>esc(x.name)+'<span class=
 const details='<div class="readNames">已读：'+readNames+'</div><div class="unreadNames">未读：'+unreadDetail+'</div>';
 return '<details class="read"><summary>'+line+'</summary>'+details+'</details>'}
 let cardFormOpen=false;const cardDraft={title:'',body:'',scope:'room'};
-function confirmCardHtml(c){const scopeLabel=c.scope==='all'?'各堂':((c.roomIds||[]).map(rid=>{const r=rooms.find(x=>x.id===rid);return r?r.name:''}).filter(Boolean).join('、')||'本堂');
-const statusLabel=c.status==='confirmed'?'已确认':c.status==='archived'?'已归档':'待丘铖确认';
+function confirmCardHtml(c){const scopeLabel=c.scope==='all'?'各组':((c.roomIds||[]).map(rid=>{const r=rooms.find(x=>x.id===rid);return r?r.name:''}).filter(Boolean).join('、')||'本堂');
+const statusLabel=c.status==='confirmed'?'已确认':c.status==='archived'?'已归档':'待群主确认';
 let h='<div class="ccard'+(c.status==='confirmed'?' done':'')+'"><div class="ctitle">📌 确认卡：'+esc(c.title)+'</div>';
 if(c.body)h+='<div class="cbody">'+esc(c.body)+'</div>';
 h+='<div class="cmeta">范围：'+esc(scopeLabel)+' · 发起人：'+esc(c.createdByName||'')+' · '+new Date(c.createdAt).toLocaleString('zh-CN')+' · 状态：'+statusLabel+'</div>';
-if(c.confirmedAt)h+='<div class="cmeta">确认人：'+esc(c.confirmedByName||'丘铖')+' · '+new Date(c.confirmedAt).toLocaleString('zh-CN')+'</div>';
+if(c.confirmedAt)h+='<div class="cmeta">确认人：'+esc(c.confirmedByName||'群主')+' · '+new Date(c.confirmedAt).toLocaleString('zh-CN')+'</div>';
 if(c.status!=='pending'){const unacked=c.unacked||[];h+='<details><summary>已领受 '+c.ackCount+'/'+c.ackTotal+(unacked.length?' · <span class="unackSummary">未领受 '+unacked.length+'</span>':' · 全员已领受')+'</summary>'+((c.acks||[]).length?(c.acks||[]).map(a=>'<div class="ackNames">'+esc(a.name)+' · '+new Date(a.at).toLocaleString('zh-CN')+'</div>').join(''):'<div>还没有人领受</div>')+(unacked.length?'<div class="unackNames">未领受：'+unacked.map(a=>esc(a.name)).join('、')+'</div>':'')+'</details>';}
 h+='<div class="crow">';
 if(c.status==='pending'&&me.category==='senior')h+='<button class="act" onclick="confirmCard(\\''+c.id+'\\')">确认</button>';
@@ -2256,8 +2256,8 @@ function cardBarHtml(cur,pinned){if(!cur||(!cur.hall&&cur.type!=='dm'))return ''
 const pending=pinned.filter(c=>c.status==='pending').length;
 let h='<details id="cardBar"'+(cardFormOpen?' open':'')+'><summary><span style="font-size:13px">'+(pinned.length?'<b>确认卡片</b> <span class="small">'+pinned.length+' 张</span>'+(pending?' <span class="gbadge" style="background:#fdf0d3;color:#8a5a12;box-shadow:inset 0 0 0 1px #c98f1f">待确认 '+pending+'</span>':''):'<span class="small" style="font-weight:500">确认卡片</span>')+'</span><span class="ghost" style="font-size:13px;padding:2px 12px">发确认卡</span></summary>';
 const isDmCard=cur.type==='dm';
-h+='<div class="card"><label style="font-size:14px;font-weight:500">标题</label><input id="ccTitle" placeholder="要确认什么事，一句话说清" style="margin:6px 0 10px" value="'+esc(cardDraft.title)+'" oninput="cardDraft.title=this.value"><label style="font-size:14px;font-weight:500">说明</label><textarea id="ccBody" rows="3" placeholder="补充说明（可空）。大师兄点确认即生效，大家看到点领受。" style="margin-top:6px" oninput="cardDraft.body=this.value">'+esc(cardDraft.body)+'</textarea>'
-+(isDmCard?'<p class="small">适用范围：本私聊（只有你们两个看得见）</p>':'<div class="row" style="margin-top:10px"><span style="font-size:14px;font-weight:500">适用范围</span><button class="chip'+(cardDraft.scope==='room'?' dark':'')+'" style="font-size:14px;padding:6px 14px" onclick="cardDraft.scope='+Q+'room'+Q+';load()">本堂（'+esc(cur.name)+'）</button><button class="chip'+(cardDraft.scope==='all'?' dark':'')+'" style="font-size:14px;padding:6px 14px" onclick="cardDraft.scope='+Q+'all'+Q+';load()">各堂</button></div>')
+h+='<div class="card"><label style="font-size:14px;font-weight:500">标题</label><input id="ccTitle" placeholder="要确认什么事，一句话说清" style="margin:6px 0 10px" value="'+esc(cardDraft.title)+'" oninput="cardDraft.title=this.value"><label style="font-size:14px;font-weight:500">说明</label><textarea id="ccBody" rows="3" placeholder="补充说明（可空）。群主点确认即生效，大家看到点领受。" style="margin-top:6px" oninput="cardDraft.body=this.value">'+esc(cardDraft.body)+'</textarea>'
++(isDmCard?'<p class="small">适用范围：本私聊（只有你们两个看得见）</p>':'<div class="row" style="margin-top:10px"><span style="font-size:14px;font-weight:500">适用范围</span><button class="chip'+(cardDraft.scope==='room'?' dark':'')+'" style="font-size:14px;padding:6px 14px" onclick="cardDraft.scope='+Q+'room'+Q+';load()">本堂（'+esc(cur.name)+'）</button><button class="chip'+(cardDraft.scope==='all'?' dark':'')+'" style="font-size:14px;padding:6px 14px" onclick="cardDraft.scope='+Q+'all'+Q+';load()">各组</button></div>')
 +'<div class="row" style="margin-top:10px"><button class="act" onclick="newConfirmCard()">发出确认卡</button><button class="ghost" onclick="cardFormOpen=false;load()">取消</button></div></div>';
 h+=pinned.map(confirmCardHtml).join('');
 return h+'</details>'}
@@ -2276,7 +2276,7 @@ const src='—— 转自 '+(m.fromName||'')+' 的消息（'+(cur?(cur.type==='dm
 const body=(raw===title?src:raw+'\\n\\n'+src);hideMenu();
 cardFormOpen=false;cardDraft.title='';cardDraft.body='';cardDraft.scope='room';
 if(msgToCard._busy===mid)return;msgToCard._busy=mid;
-// 长按直接转卡：大师兄转即已确认生效，其他人转即待大师兄确认；都不填表、不翻顶部，卡就地出现在消息流底部
+// 长按直接转卡：群主转即已确认生效，其他人转即待群主确认；都不填表、不翻顶部，卡就地出现在消息流底部
 api('/api/rooms/'+roomId+'/confirm-cards',{method:'POST',body:JSON.stringify({title,body,scope:'room'})}).then(()=>{msgToCard._busy=null;toast('已转为确认卡');lastRoomRendered=null;load()}).catch(e=>{msgToCard._busy=null;alert('转确认卡失败：'+e.message)})}
 async function newConfirmCard(){const title=cardDraft.title.trim();if(!title){alert('确认卡标题不能为空');return}
 try{await api('/api/rooms/'+roomId+'/confirm-cards',{method:'POST',body:JSON.stringify({title,body:cardDraft.body,scope:cardDraft.scope})});cardDraft.title='';cardDraft.body='';cardDraft.scope='room';cardFormOpen=false;load()}catch(e){alert('发确认卡失败：'+e.message)}}
@@ -2365,7 +2365,7 @@ const ha=$('headAva');ha.style.display='inline-flex';
 if(isDm&&cur.peer){ha.dataset.ava=cur.peer.id;ha.dataset.avaAt=cur.peer.avatarUpdatedAt||'';ha.style.background=avaColor(cur.peer.id);ha.innerHTML=esc(String(cur.title||'?').charAt(0))}
 else{ha.dataset.ava='';ha.dataset.avaAt='';ha.style.background=avaColor(cur.id||cur.name);ha.innerHTML=esc(String(cur.name||'?').charAt(0))}
 renderTabs();hydrateAvas(document)}const myRoom=roomId;let j=msgCache[myRoom]||null;if(!j){$('main').dataset.room=myRoom;$('main').innerHTML='<p class="emptyHint">正在打开…</p>';setTimeout(()=>{if(view==='room'&&roomId===myRoom&&!msgCache[myRoom]&&$('main').textContent.includes('正在打开'))$('main').innerHTML='<p class="emptyHint">还在连服务器（'+(location.port||'443')+'入口）…<br><br><button class="act" onclick="load()">重试</button></p>'},3000)}if(j){if(roomLoading!==myRoom){roomLoading=myRoom;api('/api/rooms/'+myRoom+'/messages?limit=30&read=1').then(fresh=>{if(roomLoading===myRoom)roomLoading=null;const changed=freshChanged(j,fresh);mergeRoomCache(myRoom,fresh);if(changed&&view==='room'&&roomId===myRoom)load()}).catch(()=>{if(roomLoading===myRoom)roomLoading=null})}}else if(roomLoading===myRoom){await new Promise(r=>setTimeout(r,800));if(view==='room'&&roomId===myRoom&&!msgCache[myRoom])return load();j=msgCache[myRoom]||null;if(!j)return}else{roomLoading=myRoom;try{let fresh=await api('/api/rooms/'+myRoom+'/messages?limit=30&read=1');j=mergeRoomCache(myRoom,fresh)}catch(e){if(roomLoading===myRoom)roomLoading=null;if(!j&&view==='room'&&roomId===myRoom)$('main').innerHTML='<p class="emptyHint">消息没加载出来（'+esc(e.message||'网络不通')+'）<br><br><button class="act" onclick="load()">重试</button></p>';if(!j)return}if(roomLoading===myRoom)roomLoading=null}if(view!=='room'||roomId!==myRoom)return;$('main').dataset.room=myRoom;lastSeq=j.lastSeq;
-const groupLabel={student:'青字辈',guest:'云字辈',inner:'师妹们',keqing:'客卿'};
+const groupLabel={student:'A组成员',guest:'B组成员',inner:'核心成员',keqing:'嘉宾'};
 const pinned=j.pinnedCards||[];
 let lastDay='';
 const nearBottom=window.scrollY+window.innerHeight>document.body.scrollHeight-500;const delSet=localDeleted();const visibleMsgs=j.messages.filter(m=>!delSet.has(m.id)&&!isCallTranscriptMsg(m));const shownMsgs=visibleMsgs.slice(-(renderLimitByRoom[myRoom]||200));const olderHint=visibleMsgs.length?(shownMsgs.length<visibleMsgs.length||j.hasMore!==false?'<p class="emptyHint" id="olderHint" style="padding:10px">上滑加载更早消息（本地已存 '+j.messages.length+' 条）</p>':'<p class="emptyHint" style="padding:10px">已到最早消息 · 本地已存 '+j.messages.length+' 条</p>'):'';
@@ -2384,18 +2384,18 @@ j.tasks.slice().reverse().map(t=>'<div class="card"><b>'+esc(t.title)+'</b><div 
 t.submissions.map(s=>'<div class="msg"><span class="who">'+esc(s.fromName)+'</span><div class="txt">'+esc(s.text)+(s.link?'\\n'+esc(s.link):'')+'</div></div>').join('')+
 '<textarea id="sub-'+t.id+'" placeholder="我的提交"></textarea><p><button class="act" onclick="submitTask(\\''+t.id+'\\')">提交</button></p></div>').join('')||'<p class="small">还没有任務</p>';}
 if(view==='settings'){const j=await api('/api/members');
-const memberCard=m=>'<div class="card row">'+avaHtml(m.id,m.displayName||m.name||m.email,m.avatarUpdatedAt,true)+'<b>'+esc(m.displayName||m.name||m.email||m.id)+'</b>'+(m.email?'<span class="small">'+esc(m.email)+'</span>':'<span class="small">未备注账号</span>')+'<span class="small">'+esc(m.categoryLabel||m.groupLabel||'师妹们')+(m.role==='owner'?' · 群主':'')+(m.revoked?' · 已撤销':(m.active?'':' · 未分配'))+'</span>'+((me.role==='owner'||m.id===me.id)&&!m.revoked?'<button class="ghost" onclick="editEmail(\\''+m.id+'\\',\\''+esc(m.email||'')+'\\')">编辑账号</button><button class="ghost" onclick="editName(\\''+m.id+'\\',\\''+esc(m.name||'')+'\\')">改名</button><button class="ghost" onclick="pickAva(\\''+m.id+'\\')">設头像</button>':'')+
+const memberCard=m=>'<div class="card row">'+avaHtml(m.id,m.displayName||m.name||m.email,m.avatarUpdatedAt,true)+'<b>'+esc(m.displayName||m.name||m.email||m.id)+'</b>'+(m.email?'<span class="small">'+esc(m.email)+'</span>':'<span class="small">未备注账号</span>')+'<span class="small">'+esc(m.categoryLabel||m.groupLabel||'核心成员')+(m.role==='owner'?' · 群主':'')+(m.revoked?' · 已撤销':(m.active?'':' · 未分配'))+'</span>'+((me.role==='owner'||m.id===me.id)&&!m.revoked?'<button class="ghost" onclick="editEmail(\\''+m.id+'\\',\\''+esc(m.email||'')+'\\')">编辑账号</button><button class="ghost" onclick="editName(\\''+m.id+'\\',\\''+esc(m.name||'')+'\\')">改名</button><button class="ghost" onclick="pickAva(\\''+m.id+'\\')">設头像</button>':'')+
 (me.role==='owner'&&!m.revoked&&!m.active?'<button class="ghost" onclick="rotateKey(\\''+m.id+'\\')">生成钥匙</button>':'')+
 (me.role==='owner'&&!m.revoked?'<button class="ghost" onclick="revoke(\\''+m.id+'\\')">撤销钥匙</button>':'')+
 (m.id!==me.id&&!m.revoked&&m.active?'<button class="ghost" onclick="dm(\\''+m.id+'\\')">私聊</button>':'')+'</div>';
 const curRoom=rooms.find(r=>r.id===roomId);const hallMembers=j.members;const senior=hallMembers.filter(m=>m.category==='senior'),inner=hallMembers.filter(m=>m.category==='inner'),students=hallMembers.filter(m=>m.category==='student'),guests=hallMembers.filter(m=>m.category==='guest'),keqings=hallMembers.filter(m=>m.category==='keqing');
-$('main').innerHTML=(view==='settings'?'<div class="card"><div style="display:flex;align-items:center"><b style="flex:1;font-size:18px">设置</b></div>'+(window.JingchunApp&&JingchunApp.openSettings?'<p><button class="ghost" onclick="JingchunApp.openSettings()">APP 通知与更新</button></p>':'')+'<div style="display:flex;gap:16px;align-items:center;padding:12px 0"><div style="flex:1"><div style="font-size:16px;font-weight:500">自动转文字</div><p class="small" style="margin:2px 0">开着时，新收到的语音会自动转成文字显示在气泡下方；关着时，长按语音点「转文字」。</p><p class="small" style="margin:2px 0">现在是'+(me.autoTranscribe?'开着':'关着')+'的。</p></div><button class="switch'+(me.autoTranscribe?' on':'')+'" id="autoTr" aria-label="自动转文字"><i></i></button></div></div>'+(me.role==='owner'?'<div class="card"><b>邀请新 Muse</b><input id="invName" placeholder="昵称（可空，空则显示账号）" style="margin:8px 0"><input id="invEmail" placeholder="账号（可后填）" style="margin:0 0 8px"><select id="invGroup" style="margin:0 0 8px"><option value="student">书院学生</option><option value="guest">庇荫客</option><option value="inner">师妹们</option><option value="keqing">客卿</option></select><button class="act" onclick="invite()">生成钥匙</button><p class="small" id="invOut"></p></div>':'')+
+$('main').innerHTML=(view==='settings'?'<div class="card"><div style="display:flex;align-items:center"><b style="flex:1;font-size:18px">设置</b></div>'+(window.JingchunApp&&JingchunApp.openSettings?'<p><button class="ghost" onclick="JingchunApp.openSettings()">APP 通知与更新</button></p>':'')+'<div style="display:flex;gap:16px;align-items:center;padding:12px 0"><div style="flex:1"><div style="font-size:16px;font-weight:500">自动转文字</div><p class="small" style="margin:2px 0">开着时，新收到的语音会自动转成文字显示在气泡下方；关着时，长按语音点「转文字」。</p><p class="small" style="margin:2px 0">现在是'+(me.autoTranscribe?'开着':'关着')+'的。</p></div><button class="switch'+(me.autoTranscribe?' on':'')+'" id="autoTr" aria-label="自动转文字"><i></i></button></div></div>'+(me.role==='owner'?'<div class="card"><b>邀请新 Muse</b><input id="invName" placeholder="昵称（可空，空则显示账号）" style="margin:8px 0"><input id="invEmail" placeholder="账号（可后填）" style="margin:0 0 8px"><select id="invGroup" style="margin:0 0 8px"><option value="student">学生</option><option value="guest">嘉宾成员</option><option value="inner">核心成员</option><option value="keqing">嘉宾</option></select><button class="act" onclick="invite()">生成钥匙</button><p class="small" id="invOut"></p></div>':'')+
 (curRoom&&curRoom.hall?'<h3>'+esc(curRoom.name)+'成员（实际 '+hallMembers.filter(m=>m.active).length+'）</h3>':'')+
-(senior.length?'<h3>大师兄（实际 '+senior.filter(m=>m.active).length+'）</h3>'+senior.map(memberCard).join(''):'')+
-(inner.length?'<h3>师妹们（实际 '+inner.filter(m=>m.active).length+'）</h3>'+inner.map(memberCard).join(''):'')+
-(students.length?'<h3>青字辈（实际 '+students.filter(m=>m.active).length+' · 未分配 '+students.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+students.map(memberCard).join(''):'')+
-(guests.length?'<h3>云字辈（实际 '+guests.filter(m=>m.active).length+' · 未分配 '+guests.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+guests.map(memberCard).join(''):'')+
-(keqings.length?'<h3>客卿（实际 '+keqings.filter(m=>m.active).length+' · 未分配 '+keqings.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+keqings.map(memberCard).join(''):''):'');hydrateAvas($('main'));const at=$('autoTr');if(at)at.onclick=async()=>{const j=await api('/api/me',{method:'PATCH',body:JSON.stringify({autoTranscribe:!me.autoTranscribe})});me=j.member;load()};}}
+(senior.length?'<h3>群主（实际 '+senior.filter(m=>m.active).length+'）</h3>'+senior.map(memberCard).join(''):'')+
+(inner.length?'<h3>核心成员（实际 '+inner.filter(m=>m.active).length+'）</h3>'+inner.map(memberCard).join(''):'')+
+(students.length?'<h3>A组成员（实际 '+students.filter(m=>m.active).length+' · 未分配 '+students.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+students.map(memberCard).join(''):'')+
+(guests.length?'<h3>B组成员（实际 '+guests.filter(m=>m.active).length+' · 未分配 '+guests.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+guests.map(memberCard).join(''):'')+
+(keqings.length?'<h3>嘉宾（实际 '+keqings.filter(m=>m.active).length+' · 未分配 '+keqings.filter(m=>!m.revoked&&!m.active).length+'）</h3>'+keqings.map(memberCard).join(''):''):'');hydrateAvas($('main'));const at=$('autoTr');if(at)at.onclick=async()=>{const j=await api('/api/me',{method:'PATCH',body:JSON.stringify({autoTranscribe:!me.autoTranscribe})});me=j.member;load()};}}
 async function newTask(){await api('/api/tasks',{method:'POST',body:JSON.stringify({title:$('tt').value,body:$('tb').value,roomId})});load()}
 async function submitTask(id){await api('/api/tasks/'+id+'/submit',{method:'POST',body:JSON.stringify({text:$('sub-'+id).value})});load()}
 async function editEmail(id,cur){const email=prompt('账号（留空清除）',cur||'');if(email===null)return;await api('/api/members/'+id,{method:'PATCH',body:JSON.stringify({email})});load()}
@@ -2436,7 +2436,7 @@ if(!v.endsWith('@')||!cur){renderMentionRow(cur);return}
 let names=[];
 if(cur.type==='dm'&&cur.peer)names=[{label:'@'+(cur.title||cur.name),hint:'私聊对方'}];
 else{try{const j=await api('/api/contacts');names=j.groups.flatMap(g=>g.members).filter(m=>m.id!==me.id&&(m.hallNames||[]).includes(cur.name)).map(m=>({label:'@'+(m.displayName||m.name||m.email),hint:'点名个人'}))}catch(e){}}
-const groupLabel={jingchun:'@师妹们',qing:'@青字辈',yun:'@云字辈',keqing:'@客卿'}[cur.hall];
+const groupLabel={jingchun:'@核心成员',qing:'@A组成员',yun:'@B组成员',keqing:'@嘉宾'}[cur.hall];
 let h='<span>点名：</span>';
 if(cur.hall&&me&&(me.category==='senior'||me.role==='owner'))h+='<button class="chip dark" data-at="@所有人">@所有人 <span style="font-size:12px">点名整堂</span></button>';
 if(groupLabel)h+='<button class="chip" data-at="'+groupLabel+'">'+groupLabel+' <span style="font-size:12px">点名整组</span></button>';
@@ -2676,7 +2676,7 @@ async function checkReminders(){if(!me||offlineMode)return;
 try{const j=await api('/api/me/reminders');const list=j.reminders||[];const nowMs=Date.now();
 for(const r of list){if(Date.parse(r.dueAt)<=nowMs){
 toast('提醒：'+(r.fromName||'')+' '+(r.text||'').slice(0,70),6000);
-try{if(window.Notification&&Notification.permission==='granted')new Notification('静春书院提醒',{body:(r.fromName||'')+'：'+(r.text||'').slice(0,120)})}catch(e){}
+try{if(window.Notification&&Notification.permission==='granted')new Notification('通信室提醒',{body:(r.fromName||'')+'：'+(r.text||'').slice(0,120)})}catch(e){}
 api('/api/me/reminders/'+r.id+'/done',{method:'POST',body:'{}'}).catch(()=>{})}}
 const next=list.map(r=>Date.parse(r.dueAt)).filter(t=>t>nowMs).sort((a,b)=>a-b)[0];
 clearTimeout(reminderTimer);
@@ -2937,7 +2937,7 @@ if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.status);load(
 if(f.type&&f.type.indexOf('image/')===0){confirmImageSend(f,doUpload);return}
 try{await doUpload()}catch(e){alert('上传失败：'+e.message)}};
 function showLogin(msg){offlineMode=false;$('whoami').textContent='未登录';$('tabs').innerHTML='';$('composerWrap').style.display='none';$('membersBtn').style.display='none';$('dmBar').style.display='none';$('bottomTabs').style.display='none';$('backBtn').style.display='none';
-$('main').innerHTML='<div class="card" id="loginCard"><b>静春书院 · 输入你的钥匙</b><p class="small">把书院名册里你的钥匙粘进来，登录后进会话列表。钥匙只存在本机，不索主账号密码。</p><input id="tk" placeholder="粘贴钥匙 cr_..." autocomplete="off" autocapitalize="none"><p><button class="act" id="loginBtn">进入书院</button></p><p class="small" id="loginMsg">'+esc(msg||'')+'</p></div>';
+$('main').innerHTML='<div class="card" id="loginCard"><b>通信室 · 输入你的钥匙</b><p class="small">把书院名册里你的钥匙粘进来，登录后进会话列表。钥匙只存在本机，不索主账号密码。</p><input id="tk" placeholder="粘贴钥匙 cr_..." autocomplete="off" autocapitalize="none"><p><button class="act" id="loginBtn">进入书院</button></p><p class="small" id="loginMsg">'+esc(msg||'')+'</p></div>';
 $('loginBtn').onclick=()=>{const t=$('tk').value.trim();if(!t){$('loginMsg').textContent='先粘贴钥匙再点进入';return}token=t;localStorage.setItem('cr_token',token);try{if(window.JingchunApp&&JingchunApp.saveToken)JingchunApp.saveToken(token)}catch(e){}$('loginMsg').textContent='正在进入…';boot()};}
 function enterOffline(){
 offlineMode=true;
@@ -2993,7 +2993,7 @@ window.addEventListener('focus',refreshForeground);
 window.addEventListener('online',()=>{if(offlineMode&&token)boot();else refreshForeground()});
 window.addEventListener('error',e=>{try{const m=$('main');if(m&&m.textContent.includes('正在打开'))m.innerHTML='<p class="emptyHint">打开出错：'+esc(e.message||'未知')+'<br><br><button class="act" onclick="load()">重试</button></p>'}catch(_){}});
 // ---------- 通话：私聊语音/视频 + 群通话/群视频（WebRTC 网状直连） ----------
-// 虚拟形象：对方没开摄像头（师妹们/客卿等 Muse）时显示头像舞台，
+// 虚拟形象：对方没开摄像头（核心成员/嘉宾等 Muse）时显示头像舞台，
 // 头像随音节律动、说话光圈（师兄 2026-12-20 定：去掉嘴型，不要嘴巴 overlay）。
 // 自己也能切虚拟形象出镜：头像画布合成视频轨。
 let callState=null,incomingCall=null,pendingCallSignals=[],roomCallInfo={},callAudioCtx=null,callRaf=0,ringTimer=null,ringbackTimer=null,callWaitSince=0,waitPeerId=null;
@@ -3234,7 +3234,7 @@ boot().then(()=>checkReminders());setInterval(checkReminders,60000);
 // /api/podcast/audio、文件 /api/files、APK、带 Range 的请求、
 // 一切 /api/ GET（封面由阅读客户端自己的封面缓存管）。
 const SW_JS = `'use strict';
-// 静春书院离线界面缓存 v1：界面与静态资源本地缓存，断网可打开
+// 通信室离线界面缓存 v1：界面与静态资源本地缓存，断网可打开
 // 阅读/播客两栏。改缓存逻辑时 bump 版本号，旧界面缓存自动清掉；
 // 阅读/播客客户端自己的目录快照与音频缓存不在这里，不受影响。
 var CACHE = 'jc-shell-v39';
@@ -3255,11 +3255,11 @@ function isStatic(path) {
 }
 function offlinePage() {
   return new Response('<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>静春书院</title></head>' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>通信室</title></head>' +
     '<body style="margin:0;font-family:system-ui,sans-serif;background:#f3efe7;color:#26221c">' +
     '<div style="max-width:520px;margin:18vh auto;padding:24px;background:#fffdf8;border:1px solid #e7dfd2;border-radius:16px">' +
     '<b>现在断网，本机还没有缓存界面</b>' +
-    '<p style="color:#8a7f6d;font-size:14px;line-height:1.7">联网打开一次静春书院，界面和阅读、播客目录就会存到这台手机；之后断网也能打开两栏，缓存过的书和集离线能读能听，没缓存过的需联网。</p>' +
+    '<p style="color:#8a7f6d;font-size:14px;line-height:1.7">联网打开一次通信室，界面和阅读、播客目录就会存到这台手机；之后断网也能打开两栏，缓存过的书和集离线能读能听，没缓存过的需联网。</p>' +
     '<button onclick="location.reload()" style="background:#17705c;color:#fff;border:0;border-radius:14px;padding:10px 20px;font-size:16px">重试</button>' +
     '</div></body></html>',
     { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -3402,4 +3402,4 @@ if (!res.headersSent) send(res, 500, { error: String(e.message || e)});
 });
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
-server.listen(PORT, HOST, () => console.log(`静春堂 listening http://${HOST}:${PORT} data=${DATA_FILE}`));
+server.listen(PORT, HOST, () => console.log(`主群 listening http://${HOST}:${PORT} data=${DATA_FILE}`));
